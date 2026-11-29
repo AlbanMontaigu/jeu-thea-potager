@@ -1,0 +1,57 @@
+/* ====== Le potager de Théa : CONTENU (données seulement, aucune logique) ======
+   Repère du jardin : viewBox 0 0 120 100, la surface du sol est à y = 50 (au-dessus le ciel, en dessous la terre en coupe).
+   Ajouter un légume = une entrée VEGS + ses dessins dans art.js (PLANT.<id>, ITEM.<id>, VEG_ICON.<id>). Le moteur ne bouge pas. */
+
+const SOL = 50;   // y de la surface du sol
+
+/* Où sont les choses dans le jardin (unités du viewBox) */
+const SPOTS = {
+  herisson: { x: 14, y: 50 },                       // le guide, assis sur le sol à gauche
+  bulle:    { x: 4, y: 5, w: 24, h: 22 },            // sa bulle (dessin du légume, puis de l'étape)
+  tas:      { x: 34, w: 11 },                        // tas de terre (à gauche de la parcelle)
+  parcelle: { x: 42, w: 40, cx: 62 },                // la planche du potager
+  trou:     { x: 50, w: 24, prof: 12 },              // le trou creusé à la pelle
+  tonneau:  { x: 98, y: 24, w: 18, h: 26 },          // récupérateur d'eau
+  robinet:  { x: 95, y: 30 },                        // son robinet (bec vers la gauche)
+  garage:   { x: 89, y: 50 },                        // où l'arrosoir se pose pour être rempli (bas-milieu)
+  soleil:   { x: 106, y: 13, r: 7 },
+};
+
+/* Les légumes.
+   kind : 'racine' = on tire la plante vers le haut pour l'arracher ; 'fruit' = on décroche le fruit du pied.
+   graines : couleur et nombre de graines à verser ; items : ce qu'on récolte (x, y = point d'accroche dans le jardin :
+   pied de la plante pour une racine, centre du fruit sinon). Les items sont espacés d'au moins 13 unités (grandes cibles). */
+const VEGS = {
+  radis: {
+    kind: 'racine', graine: '#a86b3c', grains: 5, couleur: '#e8436b',
+    items: [{ x: 49, y: SOL }, { x: 62, y: SOL }, { x: 75, y: SOL }],
+  },
+  carotte: {
+    kind: 'racine', graine: '#c9a06a', grains: 6, couleur: '#ff8a1f',
+    items: [{ x: 49, y: SOL }, { x: 62, y: SOL }, { x: 75, y: SOL }],
+  },
+  tomate: {
+    kind: 'fruit', graine: '#e9d38a', grains: 4, couleur: '#e8382f',
+    items: [{ x: 49, y: 33 }, { x: 62, y: 21 }, { x: 75, y: 31 }],
+  },
+  fraise: {
+    kind: 'fruit', graine: '#f0c36a', grains: 4, couleur: '#ff3d5a',
+    items: [{ x: 49, y: 44 }, { x: 62, y: 41 }, { x: 75, y: 44 }],
+  },
+};
+
+/* Les étapes d'une partie, dans l'ordre. icon = ce que montre la bulle du hérisson. */
+const STEPS = ['creuse', 'seme', 'rebouche', 'arrose', 'soleil', 'recolte'];
+
+const SETTINGS = {
+  creuse: 2.2,        // distance à parcourir avec la pelle dans la parcelle (en largeurs de trou)
+  coups: 3,           // nombre de pelletées (chacune fait voler une motte vers le tas)
+  rebouche: 2.4,      // distance de frottement pour reboucher (en largeurs de trou)
+  arrose: 2.2,        // secondes d'arrosage au-dessus de la parcelle
+  capacite: 1.35,     // un arrosoir plein = 1,35 × l'arrosage nécessaire
+  remplir: 1.3,       // secondes pour remplir l'arrosoir au robinet
+  pousse: 1.1,        // secondes par stade de pousse (4 stades)
+  arrache: 9,         // distance (unités du jardin) à tirer pour arracher / décrocher
+  aide: 10,           // secondes sans rien avant que l'aide montre quoi faire
+  cabaneMax: 60,      // récoltes gardées dans la cabane
+};

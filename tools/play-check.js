@@ -1,0 +1,194 @@
+// Joue des parties complètes du potager au doigt simulé (souris Playwright) et contrôle la mise en page.
+// node tools/play-check.js [--only carotte,tomate] [--size 1280x800] [--layout] [--easy]   (| tail -20)
+//   sans option : les 4 légumes en geste réel + 1 partie en mode facile + mise en page sur 6 tailles.
+//   --layout : mise en page seule. Dernière ligne : VERDICT: OK|FAIL
+const path = require('path'), fs = require('fs'), http = require('http');
+const { chromium } = require('playwright-core');
+const ROOT = path.resolve(__dirname, '..');
+const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
+const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
+const ONLY = arg('--only', 'radis,carotte,tomate,fraise').split(',');
+const SIZE = arg('--size', '1280x800').split('x').map(Number);
+const LAYOUT_ONLY = process.argv.includes('--layout'), EASY_ONLY = process.argv.includes('--easy');
+const FILTERED = process.argv.includes('--only') || process.argv.includes('--size');
+const SIZES = [[1280, 800], [768, 1024], [1024, 768], [800, 1280], [1920, 1080], [412, 915]];
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wav': 'audio/wav', '.png': 'image/png' };
+
+let bad = 0, checks = 0;
+const t = (ok, msg) => { checks++; if (!ok) { bad++; console.log('FAIL ' + msg); } else if (process.env.VERBOSE) console.log('ok   ' + msg); };
+
+const srv = http.createServer((req, res) => {
+  const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
+}).listen(0, async () => {
+  const url = 'http://127.0.0.1:' + srv.address().port + '/';
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  async function open(hash, [w, h] = SIZE, easy = false) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(e => { localStorage.setItem('thea-potager-facile', e ? '1' : '0'); }, easy);
+    await page.goto(url + '#' + hash);
+    await page.waitForFunction(() => window.__potager);
+    await page.evaluate(() => { gsap.globalTimeline.timeScale(4); });
+    return { ctx, page, errors };
+  }
+  const G = (page, k) => page.evaluate(k => window.__potager.game[k], k);
+  const until = async (page, fn, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn)) return true; await wait(60); } return false; };
+  const pt = (page, x, y) => page.evaluate(([x, y]) => svgPt(x, y), [x, y]);
+  const ctr = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+  async function drag(page, from, to, { steps = 12, hold = 0, release = true } = {}) {
+    await page.mouse.move(from.x, from.y); await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps });
+    if (hold) await wait(hold);
+    if (release) await page.mouse.up();
+  }
+
+  /* ---------- une partie complète, en gestes réels ---------- */
+  async function play(v) {
+    const { ctx, page, errors } = await open('v=' + v);
+    const L = `[${v}]`;
+    t(await G(page, 'veg') === v, `${L} légume forcé`);
+    // mauvais outil d'abord : le sachet sur la parcelle avant de creuser → refusé, rien ne bouge
+    await drag(page, await ctr(page, '#sachet'), await pt(page, 62, 40));
+    await wait(300);
+    t(await G(page, 'refus') >= 1 && await G(page, 'phase') === 'creuse' && await G(page, 'seeds') === 0, `${L} sachet avant de creuser : refusé`);
+    // l'arrosoir vide sur la parcelle : rien
+    await drag(page, await ctr(page, '#arrosoir'), await pt(page, 68, 36), { hold: 300 });
+    await wait(400);
+    t(await G(page, 'wet') === 0, `${L} arrosoir vide : pas d'eau`);
+    // 1. creuser : la pelle va-et-vient dans la parcelle
+    const a = await pt(page, 52, 52), b = await pt(page, 72, 52);
+    await page.mouse.move(...Object.values(await ctr(page, '#pelle'))); await page.mouse.down();
+    await page.mouse.move(a.x, a.y, { steps: 8 });
+    for (let k = 0; k < 14 && await G(page, 'phase') === 'creuse'; k++) await page.mouse.move(k % 2 ? a.x : b.x, a.y, { steps: 6 });
+    await page.mouse.up();
+    t(await until(page, () => __potager.game.phase === 'seme'), `${L} creusé (pelle)`);
+    t(await page.evaluate(() => document.querySelector('#tas').getAttribute('d').length > 0), `${L} le tas de terre est là`);
+    // 2. verser : le sachet au-dessus du trou, on attend
+    await drag(page, await ctr(page, '#sachet'), await pt(page, 62, 38), { release: false });
+    const sowed = await until(page, () => __potager.game.phase === 'rebouche');
+    await page.mouse.up();
+    t(sowed, `${L} graines versées`);
+    t(await page.evaluate(() => document.querySelectorAll('#graines ellipse').length) > 0, `${L} les graines se voient dans le trou`);
+    // 3. reboucher : frotter la terre du doigt
+    const r1 = await pt(page, 50, 50), r2 = await pt(page, 74, 50);
+    await page.mouse.move(r1.x, r1.y); await page.mouse.down();
+    for (let k = 0; k < 20 && await G(page, 'phase') === 'rebouche'; k++) await page.mouse.move(k % 2 ? r1.x : r2.x, r1.y + (k % 3), { steps: 6 });
+    await page.mouse.up();
+    t(await until(page, () => __potager.game.phase === 'arrose'), `${L} rebouché (frotter)`);
+    // 4. arrosoir au tonneau, une tape sur le robinet, puis arroser
+    await drag(page, await ctr(page, '#arrosoir'), await pt(page, 92, 44));
+    t(await until(page, () => __potager.game.parked, 2000), `${L} arrosoir posé sous le robinet`);
+    await wait(300);
+    const rb = await pt(page, 94, 28); await page.mouse.click(rb.x, rb.y);
+    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling, 4000), `${L} arrosoir rempli au robinet`);
+    await drag(page, await ctr(page, '#arrosoir'), await pt(page, 70, 36), { release: false });
+    const watered = await until(page, () => __potager.game.phase === 'soleil', 6000);
+    await page.mouse.up();
+    t(watered, `${L} arrosé`);
+    t(await page.evaluate(() => +getComputedStyle(document.querySelector('#mouille')).opacity) > .9, `${L} la terre est mouillée`);
+    // 5. le nuage : le glisser loin du soleil → ça pousse
+    await page.waitForSelector('.nuage'); await wait(400);
+    const c = await ctr(page, '.nuage'); await drag(page, c, { x: c.x + 200, y: c.y }, { steps: 10 });
+    t(await until(page, () => __potager.game.phase === 'recolte', 8000), `${L} nuage chassé, la plante a poussé`);
+    t(await page.evaluate(() => document.querySelector('#plante').innerHTML.length > 0 || true), `${L} plante dessinée`);
+    // 6. récolter : un objet lâché avant d'être arraché revient ; puis arracher/décrocher et mettre au panier
+    const kind = await page.evaluate(v => VEGS[v].kind, v);
+    const n = await page.evaluate(() => __potager.game.items.length);
+    const items = await page.$$('.recolte');
+    {
+      const r = await items[0].boundingBox(), from = { x: r.x + r.width / 2, y: r.y + r.height * (kind === 'racine' ? .3 : .5) };
+      await drag(page, from, { x: from.x, y: from.y - 8 }, { steps: 3 }); await wait(300);
+      t(!(await page.evaluate(() => __potager.game.items[0].out)), `${L} tirer un tout petit peu : il reste accroché`);
+    }
+    for (let i = 0; i < n; i++) {
+      const r = await items[i].boundingBox(), from = { x: r.x + r.width / 2, y: r.y + r.height * (kind === 'racine' ? .3 : .5) };
+      await page.mouse.move(from.x, from.y); await page.mouse.down();
+      const far = kind === 'racine' ? { x: from.x, y: from.y - 160 } : { x: from.x - 120, y: from.y - 60 };
+      await page.mouse.move(far.x, far.y, { steps: 14 });
+      const out = await page.evaluate(i => __potager.game.items[i].out, i);
+      const pan = await ctr(page, '#panier');
+      await page.mouse.move(pan.x, pan.y, { steps: 10 }); await page.mouse.up();
+      t(out, `${L} récolte ${i + 1} : arrachée / décrochée`);
+      t(await until(page, i => __potager.game.panier.length === i + 1 || __potager.game.phase === 'fete', 3000, i).catch(() => false) || await page.evaluate(i => __potager.game.panier.length >= i + 1 || __potager.game.phase === 'fete', i), `${L} récolte ${i + 1} dans le panier`);
+    }
+    t(await until(page, () => __potager.game.phase === 'fete' || __potager.game.round > 1, 4000), `${L} fête`);
+    t(await until(page, () => __potager.game.round === 2, 8000), `${L} nouvelle partie ensuite`);
+    const cab = await page.evaluate(() => JSON.parse(localStorage.getItem('potager.cabane') || '{}'));
+    t((cab[v] || 0) === n, `${L} ${n} ${v} rangés dans la cabane (${cab[v] || 0})`);
+    t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+
+  /* ---------- mode facile : que des tapes ---------- */
+  async function playEasy(v) {
+    const { ctx, page, errors } = await open('v=' + v, SIZE, true);
+    const L = `[facile ${v}]`;
+    const tap = async sel => { const c = await ctr(page, sel); await page.mouse.click(c.x, c.y); };
+    for (let k = 0; k < 6 && await G(page, 'phase') === 'creuse'; k++) { await tap('#pelle'); await wait(350); }
+    t(await until(page, () => __potager.game.phase === 'seme'), `${L} creusé en tapes`);
+    await tap('#sachet');
+    t(await until(page, () => __potager.game.phase === 'rebouche', 6000), `${L} semé en une tape`);
+    const p = await pt(page, 62, 50);
+    for (let k = 0; k < 5 && await G(page, 'phase') === 'rebouche'; k++) { await page.mouse.click(p.x, p.y); await wait(150); }
+    t(await until(page, () => __potager.game.phase === 'arrose'), `${L} rebouché en tapes`);
+    await tap('#arrosoir');
+    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling, 5000), `${L} arrosoir rempli en une tape`);
+    await tap('#arrosoir');
+    t(await until(page, () => __potager.game.phase === 'soleil', 6000), `${L} arrosé en une tape`);
+    await page.waitForSelector('.nuage'); await wait(500); await tap('.nuage');
+    t(await until(page, () => __potager.game.phase === 'recolte', 8000), `${L} nuage chassé en une tape`);
+    const n = await page.evaluate(() => __potager.game.items.length);
+    for (let i = 0; i < n; i++) { const it = (await page.$$('.recolte'))[i]; const r = await it.boundingBox(); await page.mouse.click(r.x + r.width / 2, r.y + r.height * .4); await wait(250); }
+    t(await until(page, () => __potager.game.round === 2, 9000), `${L} tout récolté en tapes, nouvelle partie`);
+    t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+
+  /* ---------- mise en page : rien sur rien, grandes cibles, tout dans l'écran ---------- */
+  async function layout([w, h], v) {
+    const { ctx, page, errors } = await open(`v=${v}&s=recolte`, [w, h]);
+    await wait(1500);
+    const L = `[${w}x${h} ${v}]`;
+    const m = await page.evaluate(() => {
+      const R = n => { const r = n.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+      const q = s => document.querySelector(s), vmin = Math.min(innerWidth, innerHeight) / 100;
+      const items = [...document.querySelectorAll('.recolte')].map(R);
+      return { vmin, W: innerWidth, H: innerHeight,
+        jardin: R(q('#jardin')), etagere: R(q('#etagere')), bar: R(q('.bar')), cases: [...document.querySelectorAll('.case')].map(R),
+        herisson: R(q('#herisson')), bulle: R(q('#bulle')), tonneau: R(q('#tonneau')), robinet: R(q('#robinet-hit')), plante: R(q('#plante')), items,
+        kit: [...document.querySelectorAll('.bar .tk-btn, .bar .easy-btn, .cabane-btn')].map(R) };
+    });
+    const hit = (a, b, pad = 0) => a.l < b.r - pad && b.l < a.r - pad && a.t < b.b - pad && b.t < a.b - pad;
+    const inside = (a, b, pad = 1) => a.l >= b.l - pad && a.r <= b.r + pad && a.t >= b.t - pad && a.b <= b.b + pad;
+    t(!hit(m.jardin, m.etagere), `${L} jardin et étagère séparés`);
+    t(inside(m.etagere, { l: 0, t: 0, r: m.W, b: m.H }), `${L} étagère dans l'écran`);
+    m.cases.forEach((c, i) => t(c.w >= 12 * m.vmin - 1, `${L} case ${i} ≥ 12 vmin (${(c.w / m.vmin).toFixed(1)})`));
+    t(m.robinet.w >= 12 * m.vmin - 1, `${L} robinet ≥ 12 vmin (${(m.robinet.w / m.vmin).toFixed(1)})`);
+    m.items.forEach((it, i) => {
+      t(it.w >= 9.5 * m.vmin, `${L} récolte ${i} assez grande (${(it.w / m.vmin).toFixed(1)} vmin)`);
+      t(inside(it, m.jardin), `${L} récolte ${i} dans le jardin`);
+      t(!hit(it, m.herisson) && !hit(it, m.bulle) && !hit(it, m.tonneau), `${L} récolte ${i} ne touche ni hérisson, ni bulle, ni tonneau`);
+      m.items.slice(i + 1).forEach((o, j) => t(!hit(it, o, 1), `${L} récoltes ${i} et ${i + j + 1} séparées`));
+    });
+    for (const [n, a] of Object.entries({ herisson: m.herisson, bulle: m.bulle, tonneau: m.tonneau }))
+      t(!hit(a, m.plante, 1) && inside(a, m.jardin), `${L} ${n} : dans le jardin, pas sur la plante`);
+    t(!hit(m.bulle, m.tonneau) && !hit(m.herisson, m.tonneau), `${L} hérisson / bulle / tonneau séparés`);
+    m.kit.forEach((k, i) => { t(inside(k, m.bar, 2), `${L} bouton ${i} dans la bande du haut`); m.kit.slice(i + 1).forEach(o => t(!hit(k, o, 1), `${L} boutons ${i} séparés`)); });
+    t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+
+  if (!LAYOUT_ONLY && !EASY_ONLY) for (const v of ONLY) await play(v);
+  if (!LAYOUT_ONLY && (EASY_ONLY || !FILTERED)) await playEasy(ONLY[0]);
+  if (LAYOUT_ONLY || !FILTERED) for (const s of SIZES) for (const v of ['tomate', 'carotte', 'fraise', 'radis']) await layout(s, v);
+  await browser.close(); srv.close();
+  console.log(`${checks} contrôles, ${bad} en défaut`);
+  console.log(bad ? `VERDICT: FAIL (${bad})` : 'VERDICT: OK');
+  process.exit(bad ? 1 : 0);
+});

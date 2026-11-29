@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="thea-build" content="20261129-2157-311ee9">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#bfe8a8">
+  <meta name="apple-mobile-web-app-title" content="Le potager">
+  <meta name="format-detection" content="telephone=no">
+  <title>Le potager de Théa</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Bande du haut : boutons du kit (rangés dedans), mode facile (parents), la cabane des récoltes -->
+  <header class="bar">
+    <div class="kit"></div>
+    <button id="easy-btn" class="easy-btn" aria-label="Mode facile">🐣</button>
+    <div id="cabane-btn" class="cabane-btn" role="button" aria-label="La cabane des récoltes"><span class="icone"></span><span id="cabane-compte" class="compte"></span></div>
+  </header>
+
+  <!-- Le potager : le jardin (ciel + terre en coupe, hérisson, parcelle, tonneau) | l'étagère à outils (pelle, sachet, arrosoir, panier) -->
+  <main class="potager">
+    <div id="jardin" class="jardin"><svg id="scene" viewBox="0 0 120 100" preserveAspectRatio="xMidYMid meet" overflow="visible"></svg></div>
+    <div id="etagere" class="etagere">
+      <div class="case"><div id="pelle" class="outil" aria-label="Pelle"></div></div>
+      <div class="case"><div id="sachet" class="outil" aria-label="Graines"></div></div>
+      <div class="case"><div id="arrosoir" class="outil" aria-label="Arrosoir"></div></div>
+      <div class="case panier-case"><div id="panier" class="panier" aria-label="Panier"></div></div>
+    </div>
+  </main>
+
+  <!-- La cabane des récoltes : une cagette par légume. Une tape n'importe où la referme. -->
+  <section id="cabane" class="cabane hidden"><div class="murs"><div class="cagettes"></div></div></section>
+
+  <div id="items"></div>
+  <div id="fx" aria-hidden="true"></div>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/Draggable.min.js"></script>
+  <script src="vendor/MotionPathPlugin.min.js"></script>
+  <script src="vendor/howler.core.min.js"></script>
+  <script src="vendor/confetti.browser.js"></script>
+  <script src="thea-kit.js" data-build-pos="bottom-right"></script>
+  <script src="content.js"></script>
+  <script src="art.js"></script>
+  <script src="gestes.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
