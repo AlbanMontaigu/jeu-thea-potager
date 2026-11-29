@@ -11,10 +11,13 @@ const SPOTS = {
   tas:      { x: 34, w: 11 },                        // tas de terre (à gauche de la parcelle)
   parcelle: { x: 42, w: 40, cx: 62 },                // la planche du potager
   trou:     { x: 50, w: 24, prof: 12 },              // le trou creusé à la pelle
-  tonneau:  { x: 98, y: 24, w: 18, h: 26 },          // récupérateur d'eau
-  robinet:  { x: 95, y: 30 },                        // son robinet (bec vers la gauche)
+  tonneau:  { x: 98, y: 28, w: 18, h: 22 },          // récupérateur d'eau (plus bas : le soleil ne le touche pas)
+  robinet:  { x: 95, y: 34 },                        // son robinet (bec vers la gauche)
   garage:   { x: 89, y: 50 },                        // où l'arrosoir se pose pour être rempli (bas-milieu)
-  soleil:   { x: 106, y: 13, r: 7 },
+  soleil:   { x: 106, y: 12, r: 7 },
+  chemin:   { x: 22, y: 87, w: 76, h: 11 },          // la frise des étapes, plantée dans la terre en bas du jardin
+  herbes:   [43, 57, 80],                            // mauvaises herbes (x au pied), espacées d'au moins 13 unités
+  limace:   { from: 24, to: 52 },                    // la limace arrive de la gauche vers la parcelle
 };
 
 /* Les légumes.
@@ -38,10 +41,17 @@ const VEGS = {
     kind: 'fruit', graine: '#f0c36a', grains: 4, couleur: '#ff3d5a',
     items: [{ x: 49, y: 44 }, { x: 62, y: 41 }, { x: 75, y: 44 }],
   },
+  salade: {
+    kind: 'racine', graine: '#d9cfa8', grains: 5, couleur: '#7cc95a',
+    items: [{ x: 49, y: SOL }, { x: 62, y: SOL }, { x: 75, y: SOL }],
+  },
 };
 
-/* Les étapes d'une partie, dans l'ordre. icon = ce que montre la bulle du hérisson. */
-const STEPS = ['creuse', 'seme', 'rebouche', 'arrose', 'soleil', 'recolte'];
+/* Les étapes d'une partie, dans l'ordre (la bulle du hérisson et la frise en bas du jardin les montrent).
+   'imprevu' est remplacé à chaque partie par un des IMPREVUS (à tour de rôle) : arracher les mauvaises herbes,
+   ou déposer la limace loin de la parcelle. */
+const STEPS = ['creuse', 'seme', 'rebouche', 'arrose', 'imprevu', 'soleil', 'recolte'];
+const IMPREVUS = ['desherbe', 'limace'];
 
 const SETTINGS = {
   creuse: 2.2,        // distance à parcourir avec la pelle dans la parcelle (en largeurs de trou)
@@ -51,7 +61,8 @@ const SETTINGS = {
   capacite: 1.35,     // un arrosoir plein = 1,35 × l'arrosage nécessaire
   remplir: 1.3,       // secondes pour remplir l'arrosoir au robinet
   pousse: 1.1,        // secondes par stade de pousse (4 stades)
-  arrache: 9,         // distance (unités du jardin) à tirer pour arracher / décrocher
+  arrache: 9,
+  limaceLoin: 16,     // distance (unités du jardin) à emporter la limace pour qu'elle reste loin         // distance (unités du jardin) à tirer pour arracher / décrocher
   aide: 10,           // secondes sans rien avant que l'aide montre quoi faire
   cabaneMax: 60,      // récoltes gardées dans la cabane
 };

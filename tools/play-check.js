@@ -7,7 +7,7 @@ const { chromium } = require('playwright-core');
 const ROOT = path.resolve(__dirname, '..');
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
-const ONLY = arg('--only', 'radis,carotte,tomate,fraise').split(',');
+const ONLY = arg('--only', 'radis,carotte,tomate,fraise,salade').split(',');
 const SIZE = arg('--size', '1280x800').split('x').map(Number);
 const LAYOUT_ONLY = process.argv.includes('--layout'), EASY_ONLY = process.argv.includes('--easy');
 const FILTERED = process.argv.includes('--only') || process.argv.includes('--size');
@@ -49,8 +49,39 @@ const srv = http.createServer((req, res) => {
   }
 
   /* ---------- une partie complète, en gestes réels ---------- */
+  // l'imprévu de chaque partie testée : à tour de rôle (les deux sont joués)
+  const impOf = v => ['desherbe', 'limace'][ONLY.indexOf(v) % 2];
+  async function imprevu(page, L, easy = false) {
+    const imp = await G(page, 'phase');
+    t(['desherbe', 'limace'].includes(imp), `${L} un imprévu après l'arrosage (${imp})`);
+    if (imp === 'desherbe') {
+      await page.waitForSelector('.herbe'); await wait(900);
+      const hs = await page.$$('.herbe');
+      t(hs.length === 3, `${L} trois mauvaises herbes`);
+      for (const h of hs) {
+        const r = await h.boundingBox(), from = { x: r.x + r.width / 2, y: r.y + r.height * .45 };
+        if (easy) await page.mouse.click(from.x, from.y);
+        else await drag(page, from, { x: from.x, y: from.y - 160 }, { steps: 14 });
+        await wait(250);
+      }
+      t(await page.evaluate(() => __potager.weeds().every(w => w.out)), `${L} mauvaises herbes arrachées`);
+    } else {
+      await page.waitForSelector('.limace'); await wait(1000);
+      const c = await ctr(page, '.limace');
+      if (!easy) {
+        // reposée sur la parcelle : elle y reste (pas fini)
+        await drag(page, c, { x: c.x + 20, y: c.y - 10 }, { steps: 5 }); await wait(500);
+        t(await G(page, 'phase') === 'limace', `${L} limace reposée sur la parcelle : elle revient`);
+        await drag(page, await ctr(page, '.limace'), await pt(page, 12, SOLY - 2), { steps: 14 });
+      } else await page.mouse.click(c.x, c.y);
+      t(await until(page, () => __potager.slug().gone, 2000), `${L} limace déposée loin`);
+    }
+    t(await until(page, () => __potager.game.phase === 'soleil', 4000), `${L} imprévu réglé, au soleil`);
+  }
+  const SOLY = 50;
+
   async function play(v) {
-    const { ctx, page, errors } = await open('v=' + v);
+    const { ctx, page, errors } = await open('v=' + v + '&i=' + impOf(v));
     const L = `[${v}]`;
     t(await G(page, 'veg') === v, `${L} légume forcé`);
     // mauvais outil d'abord : le sachet sur la parcelle avant de creuser → refusé, rien ne bouge
@@ -88,10 +119,12 @@ const srv = http.createServer((req, res) => {
     const rb = await pt(page, 94, 28); await page.mouse.click(rb.x, rb.y);
     t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling, 4000), `${L} arrosoir rempli au robinet`);
     await drag(page, await ctr(page, '#arrosoir'), await pt(page, 70, 36), { release: false });
-    const watered = await until(page, () => __potager.game.phase === 'soleil', 6000);
+    const watered = await until(page, () => !['arrose'].includes(__potager.game.phase), 6000);
     await page.mouse.up();
     t(watered, `${L} arrosé`);
     t(await page.evaluate(() => +getComputedStyle(document.querySelector('#mouille')).opacity) > .9, `${L} la terre est mouillée`);
+    t(await page.evaluate(() => document.querySelectorAll('#chemin .etape.fait').length) === 4, `${L} frise : 4 étapes cochées`);
+    await imprevu(page, L);
     // 5. le nuage : le glisser loin du soleil → ça pousse
     await page.waitForSelector('.nuage'); await wait(400);
     const c = await ctr(page, '.nuage'); await drag(page, c, { x: c.x + 200, y: c.y }, { steps: 10 });
@@ -126,9 +159,9 @@ const srv = http.createServer((req, res) => {
   }
 
   /* ---------- mode facile : que des tapes ---------- */
-  async function playEasy(v) {
-    const { ctx, page, errors } = await open('v=' + v, SIZE, true);
-    const L = `[facile ${v}]`;
+  async function playEasy(v, imp) {
+    const { ctx, page, errors } = await open('v=' + v + '&i=' + imp, SIZE, true);
+    const L = `[facile ${v} ${imp}]`;
     const tap = async sel => { const c = await ctr(page, sel); await page.mouse.click(c.x, c.y); };
     for (let k = 0; k < 6 && await G(page, 'phase') === 'creuse'; k++) { await tap('#pelle'); await wait(350); }
     t(await until(page, () => __potager.game.phase === 'seme'), `${L} creusé en tapes`);
@@ -140,12 +173,15 @@ const srv = http.createServer((req, res) => {
     await tap('#arrosoir');
     t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling, 5000), `${L} arrosoir rempli en une tape`);
     await tap('#arrosoir');
-    t(await until(page, () => __potager.game.phase === 'soleil', 6000), `${L} arrosé en une tape`);
+    t(await until(page, () => __potager.game.phase !== 'arrose', 6000), `${L} arrosé en une tape`);
+    await imprevu(page, L, true);
     await page.waitForSelector('.nuage'); await wait(500); await tap('.nuage');
     t(await until(page, () => __potager.game.phase === 'recolte', 8000), `${L} nuage chassé en une tape`);
     const n = await page.evaluate(() => __potager.game.items.length);
+    await wait(700);   // les récoltes finissent d'apparaître (elles grandissent depuis 0)
     for (let i = 0; i < n; i++) { const it = (await page.$$('.recolte'))[i]; const r = await it.boundingBox(); await page.mouse.click(r.x + r.width / 2, r.y + r.height * .4); await wait(250); }
-    t(await until(page, () => __potager.game.round === 2, 9000), `${L} tout récolté en tapes, nouvelle partie`);
+    const fin = await until(page, () => __potager.game.round === 2, 9000);
+    t(fin, `${L} tout récolté en tapes, nouvelle partie ${fin ? '' : await page.evaluate(() => JSON.stringify({ p: __potager.game.phase, items: __potager.game.items.map(i => [i.out, i.done]), at: [...document.querySelectorAll('.recolte')].map(n => { const r = n.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height * .4); return e && (e.id || e.className.baseVal || e.className); }) }))}`);
     t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
     await ctx.close();
   }
@@ -180,13 +216,36 @@ const srv = http.createServer((req, res) => {
       t(!hit(a, m.plante, 1) && inside(a, m.jardin), `${L} ${n} : dans le jardin, pas sur la plante`);
     t(!hit(m.bulle, m.tonneau) && !hit(m.herisson, m.tonneau), `${L} hérisson / bulle / tonneau séparés`);
     m.kit.forEach((k, i) => { t(inside(k, m.bar, 2), `${L} bouton ${i} dans la bande du haut`); m.kit.slice(i + 1).forEach(o => t(!hit(k, o, 1), `${L} boutons ${i} séparés`)); });
+    // la frise des étapes : dans le jardin, sous la terre, ne touche rien
+    const fr = await page.evaluate(() => { const r = document.querySelector('#chemin').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
+    t(inside(fr, m.jardin), `${L} frise dans le jardin`);
+    t(![m.herisson, m.bulle, m.tonneau, ...m.items].some(o => hit(fr, o)), `${L} frise ne touche ni hérisson, bulle, tonneau, récoltes`);
+    t(fr.h >= 6 * m.vmin, `${L} frise lisible (${(fr.h / m.vmin).toFixed(1)} vmin)`);
     t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
     await ctx.close();
+    // les imprévus : herbes et limace dans le jardin, sur rien, assez grandes
+    for (const imp of ['desherbe', 'limace']) {
+      const o = await open(`v=${v}&s=${imp}`, [w, h]); await wait(2800);
+      const q = await o.page.evaluate(() => {
+        const R = n => { const r = n.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+        return { ob: [...document.querySelectorAll('.herbe, .limace')].map(R), her: R(document.querySelector('#herisson')), bul: R(document.querySelector('#bulle')),
+          ton: R(document.querySelector('#tonneau')), fr: R(document.querySelector('#chemin')), jar: R(document.querySelector('#jardin')) };
+      });
+      const LL = `[${w}x${h} ${v} ${imp}]`;
+      t(q.ob.length === (imp === 'desherbe' ? 3 : 1), `${LL} présents`);
+      q.ob.forEach((a, i) => {
+        t(inside(a, q.jar) && ![q.her, q.bul, q.ton, q.fr].some(b => hit(a, b)), `${LL} ${i} dans le jardin, sur rien`);
+        t(a.w >= 9.5 * m.vmin, `${LL} ${i} assez grand (${(a.w / m.vmin).toFixed(1)} vmin)`);
+        q.ob.slice(i + 1).forEach(b => t(!hit(a, b, 1), `${LL} ${i} séparé des autres`));
+      });
+      t(!o.errors.length, `${LL} aucune erreur JS ${o.errors.join(' | ')}`);
+      await o.ctx.close();
+    }
   }
 
   if (!LAYOUT_ONLY && !EASY_ONLY) for (const v of ONLY) await play(v);
-  if (!LAYOUT_ONLY && (EASY_ONLY || !FILTERED)) await playEasy(ONLY[0]);
-  if (LAYOUT_ONLY || !FILTERED) for (const s of SIZES) for (const v of ['tomate', 'carotte', 'fraise', 'radis']) await layout(s, v);
+  if (!LAYOUT_ONLY && (EASY_ONLY || !FILTERED)) { await playEasy(ONLY[0], 'desherbe'); await playEasy(ONLY[1] || ONLY[0], 'limace'); }
+  if (LAYOUT_ONLY || !FILTERED) for (const s of SIZES) for (const v of ['tomate', 'carotte', 'fraise', 'radis', 'salade']) await layout(s, v);
   await browser.close(); srv.close();
   console.log(`${checks} contrôles, ${bad} en défaut`);
   console.log(bad ? `VERDICT: FAIL (${bad})` : 'VERDICT: OK');

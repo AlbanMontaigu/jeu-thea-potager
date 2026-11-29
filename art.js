@@ -10,49 +10,83 @@ const C = {
 };
 
 /* ---------------- Le décor ---------------- */
+// tirage fixe (le décor est le même à chaque partie)
+const seeded = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
 function SCENE() {
+  const r = seeded;
   // le décor déborde largement du viewBox : l'écran peut être plus large ou plus haut que le jardin
-  const pierres = [[8, 70, 3, 2], [30, 88, 4, 2.4], [92, 66, 3.4, 2], [108, 84, 4, 2.6], [56, 94, 3, 1.8], [-14, 80, 4, 2.4], [130, 72, 4, 2.4]]
-    .map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#b49a82"/><ellipse cx="${x - rx * .25}" cy="${y - ry * .35}" rx="${rx * .4}" ry="${ry * .3}" fill="#cdb8a2"/>`).join('');
-  const touffes = [-30, -18, -6, 3, 31, 88, 97, 121, 133, 148].map(x =>
-    `<path d="M${x} ${SOL} l1 -3.5 l1 3.5 l1 -2.6 l1 2.6 l1 -3.2 l1 3.2Z" fill="${C.herbe2}"/>`).join('');
+  const pierres = [[8, 70, 3, 2], [30, 80, 4, 2.4], [92, 66, 3.4, 2], [110, 78, 4, 2.6], [-14, 80, 4, 2.4], [130, 72, 4, 2.4], [4, 104, 5, 3], [116, 104, 5, 3], [60, 112, 6, 3]]
+    .map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y + ry * .5}" rx="${rx}" ry="${ry * .6}" fill="#3e2514" opacity=".35"/><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#b49a82"/><ellipse cx="${x - rx * .25}" cy="${y - ry * .35}" rx="${rx * .4}" ry="${ry * .3}" fill="#d8c6b2"/>`).join('');
+  // grain de la terre : petits points clairs et foncés
+  let grain = '';
+  for (let i = 0; i < 260; i++) { const x = -80 + r() * 280, y = SOL + 3 + r() * 120; grain += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(.2 + r() * .45).toFixed(2)}" fill="${r() < .5 ? '#a8774c' : '#4e2f18'}" opacity=".55"/>`; }
+  // radicelles de l'herbe sous la surface
+  let radicelles = '';
+  for (let x = -80; x < 200; x += 2.6 + r() * 3) { if (x > SPOTS.parcelle.x - 3 && x < SPOTS.parcelle.x + SPOTS.parcelle.w + 3) continue;
+    radicelles += `<path d="M${x.toFixed(1)} ${SOL + 1} q${(r() - .5) * 2} 1.6 ${(r() - .5) * 1.6} ${(2 + r() * 2.4).toFixed(1)}" stroke="#d9c49a" stroke-width=".22" fill="none" opacity=".55"/>`; }
+  const touffes = [-30, -18, -6, 3, 24, 31, 86, 95, 121, 133, 148].map(x =>
+    `<path d="M${x} ${SOL} l1 -3.5 l1 3.5 l1 -2.6 l1 2.6 l1 -3.2 l1 3.2Z" fill="${C.herbe2}"/><path d="M${x + .6} ${SOL} l.8 -2.4 l.8 2.4Z" fill="#8fd16a"/>`).join('');
+  const arbre = (x, y, s, c1, c2) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-.8" y="-6" width="1.6" height="6" fill="#8a6a4a"/>
+    <circle cx="0" cy="-9" r="5" fill="${c1}"/><circle cx="-3" cy="-7" r="3.4" fill="${c1}"/><circle cx="3.2" cy="-7.2" r="3.6" fill="${c2}"/><circle cx="-1" cy="-11" r="2.6" fill="${c2}" opacity=".7"/></g>`;
+  const fleurs = [[25.5, '#ff6b8a'], [28.8, '#ffd23f'], [31.6, '#b388ff'], [87, '#ff8fb1'], [90.4, '#fff']].map(([x, c]) =>
+    `<path d="M${x} ${SOL} v-3.6" stroke="${C.herbe2}" stroke-width=".4"/>${fleur(x, SOL - 4, c, '#ffb703', .8)}`).join('');
+  const P = SPOTS.parcelle, T = SPOTS.tonneau;
   return `
   <defs>
-    <linearGradient id="g-ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.ciel1}"/><stop offset="1" stop-color="${C.ciel2}"/></linearGradient>
-    <linearGradient id="g-terre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.terre}"/><stop offset=".5" stop-color="${C.terre2}"/><stop offset="1" stop-color="${C.terre3}"/></linearGradient>
+    <linearGradient id="g-ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb8f0"/><stop offset=".55" stop-color="${C.ciel1}"/><stop offset="1" stop-color="#e8f8ff"/></linearGradient>
+    <linearGradient id="g-terre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a4022"/><stop offset=".06" stop-color="${C.terre}"/><stop offset=".45" stop-color="${C.terre2}"/><stop offset="1" stop-color="${C.terre3}"/></linearGradient>
+    <linearGradient id="g-colline1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8e59c"/><stop offset="1" stop-color="#8fcf70"/></linearGradient>
+    <linearGradient id="g-colline2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdeeb6"/><stop offset="1" stop-color="#a8dc8c"/></linearGradient>
+    <linearGradient id="g-bois" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07a48"/><stop offset="1" stop-color="#7a4a2a"/></linearGradient>
+    <linearGradient id="g-tonneau" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6a3f22"/><stop offset=".35" stop-color="#9a6438"/><stop offset="1" stop-color="#5e3a1f"/></linearGradient>
     <radialGradient id="g-mouille" cx=".5" cy=".2" r=".7"><stop offset="0" stop-color="#2a1608" stop-opacity=".75"/><stop offset="1" stop-color="#2a1608" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g-soleil" cx=".5" cy=".5" r=".5"><stop offset=".5" stop-color="#fff4b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff4b0" stop-opacity="0"/></radialGradient>
     <linearGradient id="g-eau" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#3a9be0"/></linearGradient>
   </defs>
   <rect x="-200" y="-300" width="520" height="${300 + SOL}" fill="url(#g-ciel)"/>
+  <g class="loin">
+    <ellipse cx="60" cy="${SOL + 2}" rx="120" ry="12" fill="url(#g-colline2)"/>
+    ${arbre(36, SOL - 5, .55, '#8cc96e', '#a6d98a')}${arbre(72, SOL - 6, .6, '#8cc96e', '#a6d98a')}${arbre(-30, SOL - 4, .6, '#8cc96e', '#a6d98a')}${arbre(150, SOL - 4, .6, '#8cc96e', '#a6d98a')}
+    <g transform="translate(78 ${SOL - 6.5}) scale(.5)"><rect x="-6" y="-6" width="12" height="7" fill="#f4e3c4"/><path d="M-8 -6 L0 -12 L8 -6z" fill="#d9534f"/><rect x="-1.4" y="-3" width="2.8" height="4" fill="#a0683c"/></g>
+  </g>
   <g class="collines">
-    <ellipse cx="18" cy="${SOL + 4}" rx="44" ry="14" fill="#a8dc8c"/><ellipse cx="96" cy="${SOL + 6}" rx="52" ry="16" fill="#98d27a"/>
-    <ellipse cx="-60" cy="${SOL + 4}" rx="50" ry="14" fill="#98d27a"/><ellipse cx="180" cy="${SOL + 4}" rx="60" ry="15" fill="#a8dc8c"/>
+    <ellipse cx="18" cy="${SOL + 4}" rx="44" ry="14" fill="url(#g-colline1)"/><ellipse cx="96" cy="${SOL + 6}" rx="52" ry="16" fill="url(#g-colline1)"/>
+    <ellipse cx="-60" cy="${SOL + 4}" rx="50" ry="14" fill="url(#g-colline1)"/><ellipse cx="180" cy="${SOL + 4}" rx="60" ry="15" fill="url(#g-colline2)"/>
   </g>
   <g class="barriere" fill="#f4e3c4" stroke="#d8c09a" stroke-width=".4">
-    ${[-40, -30, -20, -10, 0, 86, 124, 134, 144].map(x => `<path d="M${x} ${SOL} v-9 l1.6 -1.8 l1.6 1.8 v9z"/>`).join('')}
-    <rect x="-44" y="${SOL - 7}" width="50" height="1.4"/><rect x="-44" y="${SOL - 3.5}" width="50" height="1.4"/>
-    <rect x="120" y="${SOL - 7}" width="40" height="1.4"/><rect x="120" y="${SOL - 3.5}" width="40" height="1.4"/>
+    ${[-46, -36, -26, -16, -6, 124, 134, 144, 154].map(x => `<path d="M${x} ${SOL} v-9 l1.6 -1.8 l1.6 1.8 v9z"/>`).join('')}
+    <rect x="-50" y="${SOL - 7}" width="50" height="1.4"/><rect x="-50" y="${SOL - 3.5}" width="50" height="1.4"/>
+    <rect x="122" y="${SOL - 7}" width="40" height="1.4"/><rect x="122" y="${SOL - 3.5}" width="40" height="1.4"/>
   </g>
   <g id="soleil" transform="translate(${SPOTS.soleil.x} ${SPOTS.soleil.y})">
+    <circle r="13" fill="url(#g-soleil)"/>
     <g class="rayons" stroke="#ffc93c" stroke-width="1.6" stroke-linecap="round">
-      ${Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<line x1="${Math.cos(a) * 8.5}" y1="${Math.sin(a) * 8.5}" x2="${Math.cos(a) * 11}" y2="${Math.sin(a) * 11}"/>`; }).join('')}
+      ${Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<line x1="${Math.cos(a) * 8.5}" y1="${Math.sin(a) * 8.5}" x2="${Math.cos(a) * 10.6}" y2="${Math.sin(a) * 10.6}"/>`; }).join('')}
     </g>
     <circle r="${SPOTS.soleil.r}" fill="#ffd84a"/><circle r="${SPOTS.soleil.r - 1.6}" fill="#ffe680"/>
     <circle cx="-2.2" cy="-1" r=".8" fill="#7a4a12"/><circle cx="2.2" cy="-1" r=".8" fill="#7a4a12"/>
+    <circle cx="-3.6" cy="1.2" r="1" fill="#ffb37a" opacity=".7"/><circle cx="3.6" cy="1.2" r="1" fill="#ffb37a" opacity=".7"/>
     <path d="M-2.4 1.8 q2.4 2.2 4.8 0" stroke="#7a4a12" stroke-width=".7" fill="none" stroke-linecap="round"/>
   </g>
   <rect x="-200" y="${SOL}" width="520" height="300" fill="url(#g-terre)"/>
-  <rect x="-200" y="${SOL - .6}" width="520" height="2" fill="${C.herbe}"/>
-  ${touffes}
+  <rect x="-200" y="${SOL + 7}" width="520" height="1.2" fill="#000" opacity=".06"/><rect x="-200" y="${SOL + 22}" width="520" height="1.2" fill="#000" opacity=".05"/>
+  <g class="grain">${grain}</g>
+  <g class="radicelles">${radicelles}</g>
+  <rect x="-200" y="${SOL - .8}" width="520" height="2.2" fill="${C.herbe}"/><rect x="-200" y="${SOL - .8}" width="520" height=".7" fill="#8fd16a"/>
+  ${touffes}${fleurs}
   <g class="pierres">${pierres}</g>
-  <g id="ver" transform="translate(18 80)">
+  <g id="ver" transform="translate(4 70)">
     <path d="M0 0 q3 -3 6 0 t6 0 t5 0" stroke="#e98b8b" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M3 -.6 v1.2 M7 -.6 v1.2" stroke="#d27373" stroke-width=".4"/>
     <circle cx="16.2" cy="-.6" r=".5" fill="#3b2414"/>
   </g>
   <g id="parcelle">
-    <rect x="${SPOTS.parcelle.x}" y="${SOL - .8}" width="${SPOTS.parcelle.w}" height="2.2" rx="1" fill="${C.meuble}"/>
-    ${[46, 54, 70, 78].map(x => `<path d="M${x} ${SOL - .2} l1.5 -.8 l1.5 .8" stroke="${C.terre3}" stroke-width=".35" fill="none"/>`).join('')}
-    <g id="mouille" opacity="0"><ellipse cx="${SPOTS.parcelle.cx}" cy="${SOL + 6}" rx="21" ry="12" fill="url(#g-mouille)"/></g>
+    <rect x="${P.x - 1.6}" y="${SOL - 2.4}" width="2.2" height="4.4" rx=".6" fill="url(#g-bois)"/>
+    <rect x="${P.x + P.w - .6}" y="${SOL - 2.4}" width="2.2" height="4.4" rx=".6" fill="url(#g-bois)"/>
+    <rect x="${P.x}" y="${SOL - 1.1}" width="${P.w}" height="2.6" rx="1" fill="${C.meuble}"/>
+    <rect x="${P.x}" y="${SOL - 1.1}" width="${P.w}" height=".7" rx=".35" fill="#b3824f"/>
+    ${[46, 54, 70, 78].map(x => `<path d="M${x} ${SOL - .4} l1.5 -.8 l1.5 .8" stroke="${C.terre3}" stroke-width=".35" fill="none"/>`).join('')}
+    <g id="mouille" opacity="0"><path d="M${P.cx - 21} ${SOL + .4} A21 13 0 0 0 ${P.cx + 21} ${SOL + .4}Z" fill="url(#g-mouille)"/></g>
     <path id="trou" d="${HOLE(0)}" fill="${C.trou}"/>
     <path id="rebouche" d="" fill="${C.meuble}"/>
     <g id="graines"></g>
@@ -60,6 +94,8 @@ function SCENE() {
     <g id="plante"></g>
   </g>
   <path id="tas" d="${HEAP(0)}" fill="${C.meuble}"/>
+  <g id="cible" opacity="0"><rect class="anneau" x="0" y="0" width="1" height="1" rx="3" fill="none" stroke="#fff" stroke-width=".9" stroke-dasharray="2.2 1.6" stroke-linecap="round"/></g>
+  <ellipse cx="${SPOTS.herisson.x}" cy="${SOL + .6}" rx="11" ry="1.6" fill="#000" opacity=".15"/>
   <g id="herisson" transform="translate(${SPOTS.herisson.x} ${SPOTS.herisson.y})">${HERISSON()}</g>
   <g id="bulle" opacity="0">
     <path d="M${SPOTS.bulle.x + 3} ${SPOTS.bulle.y} h${SPOTS.bulle.w - 6} q3 0 3 3 v${SPOTS.bulle.h - 6} q0 3 -3 3 h-${SPOTS.bulle.w / 2 - 5} l-3 4.5 l-1 -4.5 h-${SPOTS.bulle.w / 2 - 5} q-3 0 -3 -3 v-${SPOTS.bulle.h - 6} q0 -3 3 -3z"
@@ -67,24 +103,47 @@ function SCENE() {
     <g id="bulle-in" transform="translate(${SPOTS.bulle.x + SPOTS.bulle.w / 2 - 8} ${SPOTS.bulle.y + SPOTS.bulle.h / 2 - 8}) scale(.16)"></g>
   </g>
   <g id="tonneau">
-    <rect x="${SPOTS.tonneau.x}" y="${SPOTS.tonneau.y}" width="${SPOTS.tonneau.w}" height="${SPOTS.tonneau.h}" rx="3" fill="${C.bois2}"/>
-    ${[103, 108, 113].map(x => `<line x1="${x}" y1="${SPOTS.tonneau.y + 1}" x2="${x}" y2="${SOL - 1}" stroke="#5e3a1f" stroke-width=".5"/>`).join('')}
-    <rect x="${SPOTS.tonneau.x - .6}" y="${SPOTS.tonneau.y + 5}" width="${SPOTS.tonneau.w + 1.2}" height="2" rx="1" fill="${C.metal}"/>
-    <rect x="${SPOTS.tonneau.x - .6}" y="${SOL - 7}" width="${SPOTS.tonneau.w + 1.2}" height="2" rx="1" fill="${C.metal}"/>
-    <ellipse cx="${SPOTS.tonneau.x + SPOTS.tonneau.w / 2}" cy="${SPOTS.tonneau.y + .5}" rx="${SPOTS.tonneau.w / 2}" ry="2" fill="#5e3a1f"/>
-    <ellipse cx="${SPOTS.tonneau.x + SPOTS.tonneau.w / 2}" cy="${SPOTS.tonneau.y + .9}" rx="${SPOTS.tonneau.w / 2 - 1.4}" ry="1.3" fill="url(#g-eau)"/>
-    <circle cx="111" cy="${SOL - 14}" r="2.2" fill="#3a9be0" opacity=".9"/><circle cx="110.4" cy="${SOL - 14.6}" r=".6" fill="#fff"/>
+    <ellipse cx="${T.x + T.w / 2}" cy="${SOL + .4}" rx="${T.w / 2 + 2}" ry="1.4" fill="#000" opacity=".18"/>
+    <rect x="${T.x}" y="${T.y}" width="${T.w}" height="${T.h}" rx="3" fill="url(#g-tonneau)"/>
+    ${[T.x + 5, T.x + 10, T.x + 15].map(x => `<line x1="${x}" y1="${T.y + 1}" x2="${x}" y2="${SOL - 1}" stroke="#4a2c16" stroke-width=".45"/>`).join('')}
+    <rect x="${T.x - .6}" y="${T.y + 4}" width="${T.w + 1.2}" height="2" rx="1" fill="${C.metal}"/>
+    <rect x="${T.x - .6}" y="${SOL - 7}" width="${T.w + 1.2}" height="2" rx="1" fill="${C.metal}"/>
+    <rect x="${T.x - .6}" y="${T.y + 4}" width="${T.w + 1.2}" height=".6" rx=".3" fill="#cfd5db"/>
+    <ellipse cx="${T.x + T.w / 2}" cy="${T.y + .5}" rx="${T.w / 2}" ry="2" fill="#5e3a1f"/>
+    <ellipse cx="${T.x + T.w / 2}" cy="${T.y + .9}" rx="${T.w / 2 - 1.4}" ry="1.3" fill="url(#g-eau)"/>
+    <circle cx="${T.x + 13}" cy="${SOL - 14}" r="2.2" fill="#3a9be0" opacity=".9"/><circle cx="${T.x + 12.4}" cy="${SOL - 14.6}" r=".6" fill="#fff"/>
   </g>
   <g id="jet" opacity="0"><path d="M${SPOTS.robinet.x - 3.6} ${SPOTS.robinet.y + 3.4} v4" stroke="#5ab8f0" stroke-width="1.4" stroke-linecap="round"/></g>
   <g id="robinet">
-    <rect x="${SPOTS.robinet.x - 4}" y="${SPOTS.robinet.y - 1}" width="${SPOTS.tonneau.x - SPOTS.robinet.x + 4.4}" height="2.2" rx="1" fill="#d6a531"/>
+    <rect x="${SPOTS.robinet.x - 4}" y="${SPOTS.robinet.y - 1}" width="${T.x - SPOTS.robinet.x + 4.4}" height="2.2" rx="1" fill="#d6a531"/>
     <rect x="${SPOTS.robinet.x - 4.4}" y="${SPOTS.robinet.y - 1}" width="1.8" height="4.4" rx=".8" fill="#d6a531"/>
     <g class="poignee" transform="translate(${SPOTS.robinet.x - .6} ${SPOTS.robinet.y - 1})">
       <rect x="-.6" y="-3" width="1.2" height="3" fill="#b8892a"/><rect x="-2.6" y="-4" width="5.2" height="1.6" rx=".8" fill="#e05a4f"/>
     </g>
     <circle id="robinet-hit" cx="${SPOTS.robinet.x - 1}" cy="${SPOTS.robinet.y - 1.2}" r="7.7" fill="transparent"/>
   </g>
-  <rect id="parcelle-hit" x="${SPOTS.parcelle.x - 2}" y="${SOL - 14}" width="${SPOTS.parcelle.w + 4}" height="30" fill="transparent"/>`;
+  <g id="chemin"></g>
+  <rect id="parcelle-hit" x="${P.x - 2}" y="${SOL - 14}" width="${P.w + 4}" height="30" fill="transparent"/>`;
+}
+
+/* La frise des étapes (en bas du jardin, dans la terre) : une planche, une pastille par étape.
+   faite = cochée en vert, en cours = grande avec un anneau doré, à venir = pâle. */
+function CHEMIN(steps, cur, veg, S = SPOTS.chemin) {
+  const n = steps.length, gap = S.w / n, r = S.h / 2 - .6;
+  const plank = `<rect x="${S.x}" y="${S.y}" width="${S.w}" height="${S.h}" rx="${S.h / 2}" fill="url(#g-bois)" stroke="#5e3a1f" stroke-width=".5"/>
+    <rect x="${S.x + 1}" y="${S.y + .8}" width="${S.w - 2}" height="1" rx=".5" fill="#fff" opacity=".18"/>`;
+  const dots = steps.map((k, i) => {
+    const cx = S.x + gap * (i + .5), cy = S.y + S.h / 2, state = i < cur ? 'fait' : i === cur ? 'encours' : 'avenir';
+    const rr = state === 'encours' ? r + .4 : r - 1.2;
+    const ic = `<g transform="translate(${cx - rr * .78} ${cy - rr * .78}) scale(${rr * 1.56 / 100})">${STEP_ICON[k](veg)}</g>`;
+    const link = i < n - 1 ? `<path d="M${cx + rr + .6} ${cy} H${cx + gap - r - .6}" stroke="#f4e3c4" stroke-width=".7" stroke-dasharray="1 1" opacity=".7"/>` : '';
+    return `${link}<g class="etape ${state}" data-k="${k}">
+      <circle cx="${cx}" cy="${cy}" r="${rr}" fill="${state === 'avenir' ? '#e9dcc4' : '#fffaf0'}" stroke="${state === 'encours' ? '#ffcf3f' : state === 'fait' ? '#6ad35a' : '#c9b48f'}" stroke-width="${state === 'encours' ? 1.2 : .6}"/>
+      <g opacity="${state === 'avenir' ? .45 : 1}">${ic}</g>
+      ${state === 'fait' ? `<circle cx="${cx + rr * .7}" cy="${cy - rr * .7}" r="1.7" fill="#6ad35a" stroke="#fff" stroke-width=".4"/><path d="M${cx + rr * .7 - .8} ${cy - rr * .7} l.6 .6 l1.1 -1.2" stroke="#fff" stroke-width=".5" fill="none" stroke-linecap="round"/>` : ''}
+    </g>`;
+  }).join('');
+  return plank + dots;
 }
 
 /* trou creusé : d de 0 (rien) à 1 (profond) ; HEAP : tas de terre à côté, h de 0 à 1 */
@@ -200,6 +259,21 @@ const PLANT = {
       return s;
     }).join('');
   },
+  salade(st, xs) {
+    return xs.map(x => {
+      if (st === 1) return germe(x) + racine(x, 4);
+      if (st === 4) return '';   // mûre : c'est la récolte (ITEM) qui se montre
+      const k = st === 2 ? .45 : .8;
+      return racine(x, 4 + 5 * k) + LETTUCE(x, SOL, k);
+    }).join('');
+  },
+};
+/* une salade (pomme de feuilles ondulées) posée au point (x, y), taille k */
+const LETTUCE = (x, y, k = 1) => {
+  const f = (dx, dy, rx, ry, c, rot) => `<ellipse cx="${x + dx * k}" cy="${y + dy * k}" rx="${rx * k}" ry="${ry * k}" fill="${c}" transform="rotate(${rot} ${x + dx * k} ${y + dy * k})"/>`;
+  return f(-4.4, -2, 3.6, 2.2, '#4f9e36', -30) + f(4.4, -2, 3.6, 2.2, '#4f9e36', 30) + f(-2.6, -4.2, 3.4, 2.6, '#6cc04a', -20) + f(2.6, -4.2, 3.4, 2.6, '#6cc04a', 20)
+    + f(0, -4.6, 3.6, 3.2, '#9be07a', 0) + f(0, -5.6, 2, 1.8, '#c8f0a8', 0)
+    + `<path d="M${x - 3 * k} ${y - 3 * k} q${3 * k} ${-1.4 * k} ${6 * k} 0" stroke="#3d8a2a" stroke-width="${.3 * k}" fill="none"/>`;
 };
 
 /* ---------------- Ce qu'on récolte (repère : point d'accroche en (0,0), unités du jardin) ----------------
@@ -221,6 +295,19 @@ const ITEM = {
      <path d="M0 -2.4 l-3 -.6 l1.8 -.6 l-.6 -1.4 l1.8 1 l1.8 -1 l-.6 1.4 l1.8 .6z" fill="#3fa548"/>
      <path d="M0 -3 v-3" stroke="#3fa548" stroke-width=".6" stroke-linecap="round"/>` },
 };
+ITEM.salade = { vb: [-6.5, -9, 13, 14], svg: () => LETTUCE(0, 0, 1.15) + `<path d="M0 0 q.4 2 -.3 4" stroke="#f1e6c8" stroke-width=".5" fill="none"/>` };
+/* mauvaise herbe (pissenlit) : feuilles dentelées, une fleur jaune, la racine (point d'accroche au pied, en (0,0)) */
+const WEED = { vb: [-6.5, -12, 13, 17], svg: () =>
+  [-50, -20, 15, 45].map(a => `<path d="M0 0 l${Math.sin(a * Math.PI / 180) * 6} ${-Math.cos(a * Math.PI / 180) * 6.4} l.9 1.2 l.6 -.2" stroke="#5a8f2a" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
+  + `<path d="M0 0 v-9" stroke="#6aa33a" stroke-width=".5"/>` + fleur(0, -9.6, '#ffd23f', '#f2a516', 1.2)
+  + `<path d="M0 .4 q-.5 2.4 .2 4.4" stroke="#f1e6c8" stroke-width=".6" fill="none"/>` };
+/* la limace (regarde à droite, point (0,0) sous son ventre) */
+const SLUG = { vb: [-7.5, -8, 15, 9], svg: () =>
+  `<path d="M-7 0 Q-6 -4 -1 -4 Q4 -4.6 5.4 -2.6 Q6.6 -1 6 0z" fill="#c9a45a" stroke="#8c6a2c" stroke-width=".4"/>
+   <path d="M-5 -1.2 q4 -1.6 9 -.8" stroke="#e8cc8a" stroke-width=".6" fill="none" opacity=".8"/>
+   <path d="M3.6 -3.6 l1 -3 M5 -3.2 l2 -2.6" stroke="#8c6a2c" stroke-width=".45" stroke-linecap="round"/>
+   <circle cx="4.6" cy="-6.6" r=".7" fill="#2b1a10"/><circle cx="7" cy="-5.8" r=".7" fill="#2b1a10"/>
+   <path d="M4.2 -1.6 q.8 .6 1.4 0" stroke="#2b1a10" stroke-width=".3" fill="none"/>` };
 const itemSVG = v => { const I = ITEM[v]; return `<svg viewBox="${I.vb.join(' ')}" overflow="visible">${I.svg()}</svg>`; };
 
 /* ---------------- Icônes des légumes (viewBox 0 0 100 100) ---------------- */
@@ -229,6 +316,7 @@ const VEG_ICON = {
   carotte: () => `<g transform="translate(50 40) scale(3.6) rotate(-20)">${ITEM.carotte.svg()}</g>`,
   tomate:  () => `<g transform="translate(50 54) scale(8)">${ITEM.tomate.svg()}</g>`,
   fraise:  () => `<g transform="translate(50 52) scale(7.6)">${ITEM.fraise.svg()}</g>`,
+  salade:  () => `<g transform="translate(50 74) scale(6)">${LETTUCE(0, 0, 1.15)}</g>`,
 };
 const icon = (inner, vb = '0 0 100 100') => `<svg viewBox="${vb}" overflow="visible">${inner}</svg>`;
 
@@ -293,6 +381,11 @@ const STEP_ICON = {
   soleil:   () => `<circle cx="50" cy="50" r="26" fill="#ffd84a"/>${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4;
                      return `<line x1="${50 + Math.cos(a) * 32}" y1="${50 + Math.sin(a) * 32}" x2="${50 + Math.cos(a) * 44}" y2="${50 + Math.sin(a) * 44}" stroke="#ffc93c" stroke-width="7" stroke-linecap="round"/>`; }).join('')}`,
   recolte:  () => TOOL.panier().replace(/<\/?svg[^>]*>/g, ''),
+  // arracher les mauvaises herbes : un pissenlit et une flèche vers le haut
+  desherbe: () => `<g transform="translate(50 70) scale(5)">${WEED.svg()}</g><path d="M82 70 V22 M72 32 L82 20 L92 32" stroke="#e05a4f" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  // la limace emportée loin : la limace et une flèche vers la gauche
+  limace:   () => `<g transform="translate(60 74) scale(5)">${SLUG.svg()}</g><path d="M34 30 H8 M18 20 L6 30 L18 40" stroke="#e05a4f" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  pousse:   () => STEP_ICON.soleil(),
 };
 
 /* ---------------- La cabane des récoltes ---------------- */

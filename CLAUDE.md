@@ -4,10 +4,10 @@ https://potager.montaigu.org — un légume par partie, du sachet au panier : cr
 
 ## Fichiers (où chercher)
 
-- `game.js` : **moteur** — état (`game` : `phase`, `veg`, `depth`, `seeds`, `fill`, `water`/`wet`, `parked`, `stage`, `items`, `panier`, `cabane`), hérisson (`say`, `bubbleFor`, `non`, `happy`), aide (`armHelp`, `helpTarget`, `showHelp`), étapes : creuser (`digBy`, `scoop`, `pelleDrag`), semer (`pourTick`, `sachetDrag`), reboucher (`fillBy`, proxy de frottement), eau (`park`, `fillCan`, `waterTick`, `canDrag`), nuage (`cloudIn`), pousse (`grow`), récolte (`harvestReady`, `makePull`, `detach`, `toBasket`, `restOffset`), fête (`fete`), cabane (`potager.cabane`), partie (`startRound`, `skipTo`).
+- `game.js` : **moteur** — état (`game` : `phase`, `veg`, `depth`, `seeds`, `fill`, `water`/`wet`, `parked`, `stage`, `items`, `panier`, `cabane`), hérisson (`say`, `bubbleFor`, `non`, `happy`), aide (`armHelp`, `helpTarget`, `showHelp`), étapes : creuser (`digBy`, `scoop`, `pelleDrag`), semer (`pourTick`, `sachetDrag`), reboucher (`fillBy`, proxy de frottement), eau (`park`, `fillCan`, `waterTick`, `canDrag`), imprévus (`weedsIn` / `pullWeed`, `slugIn`), frise (`drawChemin`, `cheminBox`), anneau de cible (`updateTarget`), nuage (`cloudIn`), pousse (`grow`), récolte (`harvestReady`, `makePull`, `detach`, `toBasket`, `restOffset`), fête (`fete`), cabane (`potager.cabane`), partie (`startRound`, `skipTo`).
 - `gestes.js` : **briques** — raccourcis, `Scope` / `later`, `pop` / `bump` / `burst` / `sparkle` / `party`, `fly`, `sound`, mode facile (`Mode`, 🐣), repère du jardin (`svgPt`, `toUnits`, `U`, `overPlot`), `toolDrag` (outil de l'étagère), `hop`, `ghost` (main qui montre le geste).
-- `content.js` : **contenu** — `SOL`, `SPOTS` (où sont les choses, unités du viewBox 120×100), `VEGS` (légumes : `kind`, graines, `items`), `STEPS`, `SETTINGS` (distances, durées).
-- `art.js` : **dessins** SVG — `SCENE` (décor + ids : `herisson`, `bulle`, `parcelle`, `trou`, `tas`, `graines`, `plante`, `mouille`, `tonneau`, `robinet`, `jet`, `soleil`, `parcelle-hit`, `robinet-hit`), `HOLE` / `HEAP`, `HERISSON` / `FACE`, `PLANT.<légume>(stade, xs)`, `ITEM.<légume>` (récolte, `vb` en unités du jardin), `VEG_ICON`, `TOOL` (pelle, sachet, arrosoir avec niveau d'eau, panier), `CLOUD`, effets, `STEP_ICON` (bulle), `SHED` / `CRATE` (cabane).
+- `content.js` : **contenu** — `SOL`, `SPOTS` (où sont les choses, unités du viewBox 120×100), `VEGS` (5 légumes : `kind`, graines, `items`), `STEPS` (avec `imprevu`, remplacé par un des `IMPREVUS` à chaque partie : `game.steps`), `SETTINGS` (distances, durées).
+- `art.js` : **dessins** SVG — `SCENE` (décor + ids : `herisson`, `bulle`, `parcelle`, `trou`, `tas`, `graines`, `plante`, `mouille`, `tonneau`, `robinet`, `jet`, `soleil`, `parcelle-hit`, `robinet-hit`), `HOLE` / `HEAP`, `HERISSON` / `FACE`, `PLANT.<légume>(stade, xs)`, `ITEM.<légume>` (récolte, `vb` en unités du jardin), `VEG_ICON`, `TOOL` (pelle, sachet, arrosoir avec niveau d'eau, panier), `CLOUD`, effets, `STEP_ICON` (bulle et frise), `CHEMIN` (frise), `WEED` / `SLUG` (imprévus), `LETTUCE` (salade), `SHED` / `CRATE` (cabane). Ids ajoutés : `chemin`, `cible`.
 - `style.css` : bande du haut (kit, 🐣, cabane), le potager (paysage : jardin | étagère ; portrait : jardin, étagère en bas), couche `#items` (nuage, récoltes), cabane.
 - `sounds/` : bruitages fabriqués par `tools/make-sounds.py` (synthèse, aucune voix). `icons/` : `tools/make-icons.js`.
 - `sw.js` : hors ligne. `VERSION` écrite par `python3 ../jeux-thea/tools/build.py .` ; un nouveau fichier va dans `FILES`.
@@ -21,7 +21,8 @@ https://potager.montaigu.org — un légume par partie, du sachet au panier : cr
 - Tout ce qu'une partie lance vit dans `Scope` (s'arrête au changement de partie) ; attente : `later(s, fn)`. Les outils de l'étagère sont créés une fois et lisent `game`.
 - GSAP sur un groupe SVG dont le contenu change (bulle, tas) : `smoothOrigin: false`, sinon un décalage reste après l'animation.
 - Ajouter un légume = `VEGS` + `PLANT` + `ITEM` + `VEG_ICON` (+ `CRATE` le prend seul). Items espacés d'au moins 13 unités (cibles ≥ 9,5 vmin, vérifié).
-- Liens de test : `#v=tomate` (premier légume), `#s=recolte` (sauter à une étape de `STEPS`).
+- Liens de test : `#v=tomate` (premier légume), `#s=recolte` (sauter à une étape, y compris `#s=desherbe` / `#s=limace`), `#i=limace` (imprévu de la première partie).
+- Une chose qui part (herbe arrachée, limace déposée) passe en `pointer-events: none` tout de suite et quitte le DOM à la fin de son envol : sinon, invisible, elle prend les tapes.
 
 ## Tester (obligatoire avant mise en ligne)
 
