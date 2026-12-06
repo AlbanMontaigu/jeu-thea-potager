@@ -63,6 +63,6 @@ const SETTINGS = {
   pousse: 1.1,        // secondes par stade de pousse (4 stades)
   arrache: 9,
   limaceLoin: 16,     // distance (unités du jardin) à emporter la limace pour qu'elle reste loin         // distance (unités du jardin) à tirer pour arracher / décrocher
-  aide: 10,           // secondes sans rien avant que l'aide montre quoi faire
+  aide: 10,           // secondes sans rien avant que le bouton d'aide 👆 bouge (l'aide ne vient jamais seule)
   cabaneMax: 60,      // récoltes gardées dans la cabane
 };

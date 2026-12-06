@@ -104,11 +104,22 @@ const drawTools = () => {
 };
 const drawCan = () => { arrosoirEl.innerHTML = TOOL.arrosoir(Math.min(1, game.water / SETTINGS.capacite)); };
 
-/* ====== Aide : rien depuis un moment → l'outil (ou la chose) à prendre sautille, puis une main montre le geste ====== */
+/* ====== Aide : seulement sur demande (bouton 👆 du kit, ou la pastille en cours de la frise) ======
+   L'aide ne vient jamais seule (Alban, 06/12/2026) : SETTINGS.aide s sans rien faire → seul le bouton bouge.
+   Une tape dessus → l'outil (ou la chose) à prendre sautille et une main montre le geste, en boucle jusqu'au prochain geste. */
+const aide = window.TheaKit && TheaKit.help ? TheaKit.help({ into: $('.bar'), idle: SETTINGS.aide, onAsk: () => askHelp() })
+  : { arm() {}, stop() {}, nudge() {} };
+if (aide.button) $('.bar .kit').after(aide.button);
 let helpCall = null;
 function armHelp() {
   if (helpCall) helpCall.kill();
-  helpCall = later(SETTINGS.aide, () => { showHelp(false); helpCall = later(SETTINGS.aide, () => { showHelp(true); armHelp(); }); });
+  helpCall = null;
+  if (helpTarget()) aide.arm(); else aide.stop();
+}
+function askHelp() {
+  if (helpCall) helpCall.kill();
+  showHelp(true);
+  helpCall = later(4, askHelp);
 }
 function helpTarget() {
   const plot = svgPt(SPOTS.parcelle.cx, SOL - 4);
@@ -250,7 +261,7 @@ Draggable.create(rubProxy, {
   onRelease() { if (rubHand) { rubHand.remove(); rubHand = null; } gsap.set(rubProxy, { x: 0, y: 0 }); },
   onClick() {
     if (game.phase === 'rebouche') fillBy(Mode.easy ? .34 : .04, { x: this.pointerX, y: this.pointerY });
-    else if (game.phase === 'creuse' || game.phase === 'seme') { const t = helpTarget(); if (t) bump(t.node); }
+    else if (game.phase === 'creuse' || game.phase === 'seme') { pop(bulle); aide.nudge(); }   // taper la terre sans outil : le guide réagit, le bouton 👆 bouge
   },
 });
 
@@ -435,7 +446,7 @@ function cloudIn() {
   });
   const go = dir => {
     if (game.phase !== 'soleil') return;
-    game.phase = 'pousse'; sound('vent'); d.disable();
+    game.phase = 'pousse'; sound('vent'); d.disable(); armHelp();
     Scope.run(() => gsap.to(cloud, { x: `+=${dir * vm(80)}`, opacity: 0, duration: .8, ease: 'power2.in', onComplete: () => { cloud.remove(); cloud = null; } }));
     grow();
   };
@@ -539,7 +550,7 @@ function makePull(it) {
 /* ====== Fête : le hérisson croque, la récolte part dans la cabane ====== */
 function fete() {
   game.phase = 'fete';
-  if (helpCall) helpCall.kill();
+  armHelp();
   drawChemin(); updateTarget();
   bulleIn.innerHTML = STEP_ICON.legume(game.veg);
   party(); sound('ding'); happy();

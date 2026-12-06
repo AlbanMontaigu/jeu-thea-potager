@@ -1,7 +1,7 @@
 // Joue des parties complètes du potager au doigt simulé (souris Playwright) et contrôle la mise en page.
-// node tools/play-check.js [--only carotte,tomate] [--size 1280x800] [--layout] [--easy]   (| tail -20)
+// node tools/play-check.js [--only carotte,tomate] [--size 1280x800] [--layout] [--easy] [--aide]   (| tail -20)
 //   sans option : les 4 légumes en geste réel + 1 partie en mode facile + mise en page sur 6 tailles.
-//   --layout : mise en page seule. Dernière ligne : VERDICT: OK|FAIL
+//   --aide : bouton d'aide 👆 seul. --layout : mise en page seule. Dernière ligne : VERDICT: OK|FAIL
 const path = require('path'), fs = require('fs'), http = require('http');
 const { chromium } = require('playwright-core');
 const ROOT = path.resolve(__dirname, '..');
@@ -10,7 +10,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const ONLY = arg('--only', 'radis,carotte,tomate,fraise,salade').split(',');
 const SIZE = arg('--size', '1280x800').split('x').map(Number);
 const LAYOUT_ONLY = process.argv.includes('--layout'), EASY_ONLY = process.argv.includes('--easy');
-const FILTERED = process.argv.includes('--only') || process.argv.includes('--size');
+const FILTERED = process.argv.includes('--only') || process.argv.includes('--size') || process.argv.includes('--aide');
 const SIZES = [[1280, 800], [768, 1024], [1024, 768], [800, 1280], [1920, 1080], [412, 915]];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wav': 'audio/wav', '.png': 'image/png' };
 
@@ -192,6 +192,7 @@ const srv = http.createServer((req, res) => {
     await wait(1500);
     const L = `[${w}x${h} ${v}]`;
     const m = await page.evaluate(() => {
+      document.querySelectorAll('.tk-help').forEach(e => e.style.animation = 'none');   // dandinement du bouton d'aide : mesurer au repos
       const R = n => { const r = n.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
       const q = s => document.querySelector(s), vmin = Math.min(innerWidth, innerHeight) / 100;
       const items = [...document.querySelectorAll('.recolte')].map(R);
@@ -243,7 +244,25 @@ const srv = http.createServer((req, res) => {
     }
   }
 
-  if (!LAYOUT_ONLY && !EASY_ONLY) for (const v of ONLY) await play(v);
+  // aide : rien ne vient seul ; après 10 s seul le bouton 👆 bouge ; une tape dessus = la main montre le geste
+  async function aideCheck() {
+    const { ctx, page, errors } = await open('v=carotte', SIZE);
+    await page.evaluate(() => { gsap.globalTimeline.timeScale(20); });
+    await wait(1000);   // 10 s à ×20 = 0,5 s
+    t(await page.evaluate(() => !!document.querySelector('.bar .tk-help.tk-nudge')), '[aide] après 10 s sans rien faire, le bouton 👆 bouge');
+    t(await page.evaluate(() => !document.querySelector('#fx .flyer')), '[aide] … et aucune main ne vient toute seule');
+    await page.click('.bar .tk-help', { force: true });
+    t(await until(page, () => !!document.querySelector('#fx .flyer'), 1500), '[aide] tape sur 👆 : la main montre le geste');
+    t(await page.evaluate(() => !document.querySelector('.bar .tk-help.tk-nudge')), '[aide] … et le bouton se calme');
+    await wait(400);   // fin du retour du dandinement (transition)
+    const hb = await page.evaluate(() => { const r = document.querySelector('.bar .tk-help').getBoundingClientRect(), b = document.querySelector('.bar').getBoundingClientRect(); return { w: r.width, vm: Math.min(innerWidth, innerHeight) / 100, inBar: r.top >= b.top - 2 && r.bottom <= b.bottom + 2 }; });
+    t(hb.w >= 12 * hb.vm - 1 && hb.inBar, `[aide] bouton ≥ 12 vmin (${(hb.w / hb.vm).toFixed(1)}), dans la bande`);
+    t(!errors.length, `[aide] aucune erreur JS ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+
+  if (process.argv.includes('--aide') || !FILTERED && !LAYOUT_ONLY && !EASY_ONLY) await aideCheck();
+  if (!LAYOUT_ONLY && !EASY_ONLY && !process.argv.includes('--aide')) for (const v of ONLY) await play(v);
   if (!LAYOUT_ONLY && (EASY_ONLY || !FILTERED)) { await playEasy(ONLY[0], 'desherbe'); await playEasy(ONLY[1] || ONLY[0], 'limace'); }
   if (LAYOUT_ONLY || !FILTERED) for (const s of SIZES) for (const v of ['tomate', 'carotte', 'fraise', 'radis', 'salade']) await layout(s, v);
   await browser.close(); srv.close();

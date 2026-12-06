@@ -19,7 +19,7 @@ Une partie, un légume :
 
 **Objectifs visibles** (29/11/2026) : en bas du jardin, une **frise** en bois montre toutes les étapes de la partie (cochées en vert quand c'est fait, celle en cours en grand avec un anneau doré, les suivantes pâles) ; une tape sur la pastille en cours fait montrer le geste par la main. Un **anneau en pointillés** qui tourne entoure l'endroit où agir : la parcelle (creuser, semer, reboucher, arroser), la place sous le robinet (arrosoir vide), puis le robinet. En portrait, la frise s'installe en grand dans la terre libre.
 
-Jamais de « faux » : un outil pas encore utile → le hérisson dit non de la tête, l'outil revient à sa place. Une tape sur un outil le fait sauter vers l'endroit où il sert. Aide : après 10 s sans rien, ce qu'il faut prendre sautille ; après 20 s, une main montre le geste.
+Jamais de « faux » : un outil pas encore utile → le hérisson dit non de la tête, l'outil revient à sa place. Une tape sur un outil le fait sauter vers l'endroit où il sert. Aide seulement sur demande : bouton main 👆 dans la bande du haut (kit commun), ou une tape sur la pastille en cours de la frise. Après 10 s sans rien, seul le bouton 👆 bouge ; une tape dessus fait sautiller ce qu'il faut prendre et une main montre le geste, jusqu'au prochain geste. Taper la terre sans outil : le hérisson réagit et le bouton 👆 bouge.
 
 **Mode facile** 🐣 (pour les parents, 2 tapes, gardé sur la tablette) : chaque tape fait le geste (la pelle creuse, le sachet verse, l'arrosoir va se remplir puis arroser, le nuage part, la récolte saute dans le panier).
 
