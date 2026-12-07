@@ -145,7 +145,15 @@ function showHelp(withHand) {
   const t = helpTarget(); if (!t) return;
   if (t.node instanceof HTMLElement) bump(t.node); else pop(bulle);
   refreshBubble();
-  if (withHand) ghost(t.from || centerOf(t.node), t.to, { rub: !!t.rub });
+  if (!withHand) return;
+  // projecteur + grande main du kit qui rejoue le geste en boucle (Alban, 07/12/2026 : l'aide doit se voir)
+  if (window.TheaKit && TheaKit.show) {
+    if (TheaKit.showing()) return;   // déjà affichée (askHelp se relance toutes les 4 s)
+    const node = t.node instanceof Element ? t.node : null, pt = p => p && { x: p.x, y: p.y, w: 0, h: 0 };
+    if (node === robinetHit) return TheaKit.show({ on: [node], tap: node, pad: 1.5 });
+    return TheaKit.show({ on: [node || pt(t.from), pt(t.to)].filter(Boolean), from: t.from ? pt(t.from) : node, to: pt(t.to), pad: 1.5, min: 10 });
+  }
+  ghost(t.from || centerOf(t.node), t.to, { rub: !!t.rub });
 }
 
 /* ====== Changer d'étape ====== */

@@ -250,9 +250,9 @@ const srv = http.createServer((req, res) => {
     await page.evaluate(() => { gsap.globalTimeline.timeScale(20); });
     await wait(1000);   // 10 s à ×20 = 0,5 s
     t(await page.evaluate(() => !!document.querySelector('.bar .tk-help.tk-nudge')), '[aide] après 10 s sans rien faire, le bouton 👆 bouge');
-    t(await page.evaluate(() => !document.querySelector('#fx .flyer')), '[aide] … et aucune main ne vient toute seule');
+    t(await page.evaluate(() => !document.querySelector('#fx .flyer, .tk-hand')), '[aide] … et aucune main ne vient toute seule');
     await page.click('.bar .tk-help', { force: true });
-    t(await until(page, () => !!document.querySelector('#fx .flyer'), 1500), '[aide] tape sur 👆 : la main montre le geste');
+    t(await until(page, () => !!document.querySelector('.tk-hand') && !!document.querySelector('.tk-spot'), 1500), '[aide] tape sur 👆 : la main montre le geste');
     t(await page.evaluate(() => !document.querySelector('.bar .tk-help.tk-nudge')), '[aide] … et le bouton se calme');
     await wait(400);   // fin du retour du dandinement (transition)
     const hb = await page.evaluate(() => { const r = document.querySelector('.bar .tk-help').getBoundingClientRect(), b = document.querySelector('.bar').getBoundingClientRect(); return { w: r.width, vm: Math.min(innerWidth, innerHeight) / 100, inBar: r.top >= b.top - 2 && r.bottom <= b.bottom + 2 }; });
