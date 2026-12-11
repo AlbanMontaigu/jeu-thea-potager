@@ -42,3 +42,5 @@ Voir `CLAUDE.md` (où chercher quoi) et `docs/FRAMEWORK.md` (règles communes au
 ## Tests
 
 `node tools/play-check.js` (voir `CLAUDE.md`). Au 29/11/2026 (soir) : 5 parties en gestes réels (les deux imprévus) + 2 en mode facile + mise en page 6 tailles × 5 légumes, avec la frise, les herbes et la limace : 1 733 contrôles, 0 défaut.
+
+Fluidité sur la tablette (Redmi Pad 2) : `node ../jeux-thea/tools/perf-check.js .` avec `tools/perf-scenario.js`. Au 11/12/2026 : VERDICT OK sur toutes les phases dans les deux orientations (repos 64 → 24 tuiles repeintes/s, semer 934 → 100).

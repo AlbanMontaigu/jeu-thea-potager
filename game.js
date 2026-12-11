@@ -70,7 +70,9 @@ function drawChemin() {
 cheminG.addEventListener('click', e => { if (e.target.closest('.etape.encours')) showHelp(true); });
 
 /* ====== L'anneau en pointillés : où agir (la parcelle, la place sous le robinet, le robinet) ====== */
-gsap.to(anneau, { attr: { 'stroke-dashoffset': -7.6 }, duration: 1.2, repeat: -1, ease: 'none' });
+// les pointillés avancent à pas (≈ 13 pas/s, comme des fourmis) : chaque pas repeint le jardin, 60 fois/s c'était trop pour la tablette (FRAMEWORK § 17) ;
+// arrêtés quand l'anneau est caché
+const fourmis = gsap.to(anneau, { attr: { 'stroke-dashoffset': -7.6 }, duration: 1.2, repeat: -1, ease: 'steps(16)', paused: true });
 function updateTarget() {
   const P = SPOTS.parcelle, R = SPOTS.robinet, G = SPOTS.garage;
   let b = null;
@@ -80,9 +82,10 @@ function updateTarget() {
     else if (game.water < .2) b = game.parked ? [R.x - 7.5, R.y - 8, 13, 12] : [G.x - 7.5, SOL - 16, 15, 16.4];
     else if (!game.parked) b = [P.x - 2, SOL - 12, P.w + 4, 17];
   }
-  if (!b) return gsap.to(cible, { opacity: 0, duration: .2 });
+  if (!b) return gsap.to(cible, { opacity: 0, duration: .2, overwrite: true, onComplete: () => fourmis.pause() });
+  fourmis.play();
   gsap.set(anneau, { attr: { x: b[0], y: b[1], width: b[2], height: b[3] } });
-  gsap.to(cible, { opacity: .95, duration: .25 });
+  gsap.to(cible, { opacity: .95, duration: .25, overwrite: true });
 }
 function non(node) {
   game.refus++;
@@ -402,15 +405,19 @@ function slugIn() {
   itemsEl.appendChild(node); placeAt(node, SLUG, L.to);
   slug = { node, gone: false };
   const me = slug;
+  // elle grignote : boucle jouée par le navigateur (propriété scale, à part du transform de GSAP) → rastérisée une fois (FRAMEWORK § 17)
+  node.style.transformOrigin = '50% 100%';
+  const miam = () => { me.miam = node.animate({ scale: ['1 1', '1 .85'] }, { duration: 300, iterations: Infinity, direction: 'alternate', easing: 'cubic-bezier(.37,0,.63,1)' }); };
+  const stopMiam = () => { if (me.miam) { me.miam.cancel(); me.miam = null; } };
   Scope.run(() => {
     gsap.timeline()
       .from(node, { x: (L.from - L.to) * U(), opacity: 0, duration: 2.4, ease: 'none' })
-      .to(node, { scaleY: .85, transformOrigin: '50% 100%', duration: .3, repeat: -1, yoyo: true, ease: 'sine.inOut' });   // elle grignote
+      .call(miam);
   });
   const P = SPOTS.parcelle;
   const away = u => u.x < P.x - 5 || u.x > P.x + P.w + 5;
   const leave = (ux) => {
-    if (me.gone) return; me.gone = true; me.d.disable(); node.style.pointerEvents = 'none';
+    if (me.gone) return; me.gone = true; me.d.disable(); node.style.pointerEvents = 'none'; stopMiam();
     const dir = ux < P.cx ? -1 : 1;
     sound('pop'); happy(); armHelp();
     const c = centerOf(node); sparkle(c.x, c.y, 5);
@@ -422,7 +429,7 @@ function slugIn() {
   };
   me.d = Draggable.create(node, {
     type: 'x,y', zIndexBoost: true, minimumMovement: 4,
-    onPress() { gsap.killTweensOf(node); gsap.set(node, { scaleY: 1, scale: 1.1 }); },
+    onPress() { gsap.killTweensOf(node); stopMiam(); gsap.set(node, { scaleY: 1, scale: 1.1 }); },
     onDragEnd() {
       const u = toUnits(this.pointerX, this.pointerY);
       if (away(u) && Math.abs(u.x - L.to) > SETTINGS.limaceLoin) return leave(u.x);

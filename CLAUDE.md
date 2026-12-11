@@ -28,6 +28,7 @@ https://potager.montaigu.org — un légume par partie, du sachet au panier : cr
 
 - `node tools/play-check.js --only carotte 2>&1 | tail -20` : une partie en gestes réels (sachet avant la pelle refusé, arrosoir vide sans eau, creuser, semer, reboucher, arrosoir au robinet, arroser, nuage, tirer un peu = reste accroché, récolter, panier, fête, cabane +3). `--easy` : partie en tapes (mode facile). `--layout` : mise en page seule (6 tailles × 4 légumes : rien sur rien, cases et robinet ≥ 12 vmin, récoltes ≥ 9,5 vmin). Sans option : tout (gros changement seulement).
 - `node tools/shot.js /tmp/potager-shots 1280x800 recolte:tomate` : captures.
+- Fluidité (FRAMEWORK § 17) : `node ../jeux-thea/tools/perf-check.js . 2>&1 | tail -30` (scénario `tools/perf-scenario.js` : repos, creuser, semer + reboucher, arroser, limace, pousse, récolte, aide). Boucles sans fin : anneau de cible à pas (`steps`, arrêté caché), limace qui grignote = animation du navigateur (`scale`), particules de `#fx` en calque.
 - Dans un test Playwright, `page.evaluate(() => { gsap.globalTimeline.timeScale(4); })` **avec accolades**.
 
 ## Mise en ligne
