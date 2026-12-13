@@ -152,8 +152,8 @@ const srv = http.createServer((req, res) => {
     }
     t(await until(page, () => __potager.game.phase === 'fete' || __potager.game.round > 1, 4000), `${L} fête`);
     t(await until(page, () => __potager.game.round === 2, 8000), `${L} nouvelle partie ensuite`);
-    const cab = await page.evaluate(() => JSON.parse(localStorage.getItem('potager.cabane') || '{}'));
-    t((cab[v] || 0) === n, `${L} ${n} ${v} rangés dans la cabane (${cab[v] || 0})`);
+    t(await page.evaluate(() => __potager.game.panier.length === 0 && !document.querySelector('#cabane, #cabane-btn') && localStorage.getItem('potager.cabane') === null),
+      `${L} panier vidé, plus de cabane`);
     t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
     await ctx.close();
   }
@@ -199,7 +199,7 @@ const srv = http.createServer((req, res) => {
       return { vmin, W: innerWidth, H: innerHeight,
         jardin: R(q('#jardin')), etagere: R(q('#etagere')), bar: R(q('.bar')), cases: [...document.querySelectorAll('.case')].map(R),
         herisson: R(q('#herisson')), bulle: R(q('#bulle')), tonneau: R(q('#tonneau')), robinet: R(q('#robinet-hit')), plante: R(q('#plante')), items,
-        kit: [...document.querySelectorAll('.bar .tk-btn, .bar .easy-btn, .cabane-btn')].map(R) };
+        kit: [...document.querySelectorAll('.bar .tk-btn, .bar .easy-btn')].map(R) };
     });
     const hit = (a, b, pad = 0) => a.l < b.r - pad && b.l < a.r - pad && a.t < b.b - pad && b.t < a.b - pad;
     const inside = (a, b, pad = 1) => a.l >= b.l - pad && a.r <= b.r + pad && a.t >= b.t - pad && a.b <= b.b + pad;

@@ -2,7 +2,7 @@
    Le jardin est un seul SVG (viewBox 0 0 120 100, sol à y = 50, terre en coupe dessous) : SCENE().
    Les objets qu'on manipule (outils, nuage, récoltes) sont des dessins HTML posés par le moteur : TOOL, CLOUD, ITEM.
    Sommaire : décor SCENE · hérisson HERISSON/FACE · trou HOLE/HEAP · plantes PLANT.<légume>(stade, xs) ·
-   récoltes ITEM.<légume> · icônes VEG_ICON · outils TOOL · effets SEED/DROP/CLOD/STAR/HAND · bulle STEP_ICON · cabane CRATE/SHED. */
+   récoltes ITEM.<légume> · icônes VEG_ICON · outils TOOL · effets SEED/DROP/CLOD/STAR/HAND · bulle STEP_ICON. */
 
 const C = {
   ciel1: '#8fd3ff', ciel2: '#d9f3ff', herbe: '#6cc04a', herbe2: '#4f9e36', terre: '#8b5a34', terre2: '#744826', terre3: '#5e3a1f',
@@ -387,18 +387,3 @@ const STEP_ICON = {
   limace:   () => `<g transform="translate(60 74) scale(5)">${SLUG.svg()}</g><path d="M34 30 H8 M18 20 L6 30 L18 40" stroke="#e05a4f" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
   pousse:   () => STEP_ICON.soleil(),
 };
-
-/* ---------------- La cabane des récoltes ---------------- */
-const SHED = () => icon(`
-  <path d="M10 44 L50 12 L90 44z" fill="#c0392b"/><rect x="18" y="42" width="64" height="48" fill="${C.bois}"/>
-  <rect x="40" y="58" width="20" height="32" fill="${C.bois2}"/><circle cx="56" cy="74" r="2" fill="#f2cf6b"/>
-  <rect x="24" y="52" width="12" height="12" fill="#bfe6ff" stroke="${C.bois2}" stroke-width="2"/>`);
-/* une cagette avec n légumes (viewBox 0 0 100 80) */
-function CRATE(v, n) {
-  const shown = Math.min(n, 12), per = 6;
-  const items = Array.from({ length: shown }, (_, i) =>
-    `<g transform="translate(${14 + (i % per) * 14.4} ${48 - Math.floor(i / per) * 16}) scale(1.35)">${ITEM[v].svg()}</g>`).join('');
-  return icon(`<g>${items}</g>
-    <rect x="4" y="44" width="92" height="32" rx="3" fill="#e6b980" stroke="${C.bois2}" stroke-width="2"/>
-    <path d="M4 56 h92 M4 66 h92" stroke="${C.bois2}" stroke-width="1.6" opacity=".5"/>`, '0 0 100 80');
-}

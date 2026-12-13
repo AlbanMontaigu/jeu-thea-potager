@@ -18,13 +18,6 @@ body { display: grid; grid-template-rows: 12vmin 1fr; background: #e9f6dc;
   box-shadow: 0 .5vmin 0 rgba(0, 0, 0, .12); opacity: .45; filter: grayscale(1); cursor: pointer; padding: 0; margin-left: 2vmin; }
 .easy-btn.armed { opacity: .8; filter: none; }
 .easy-btn.on { opacity: 1; filter: none; box-shadow: 0 0 0 .5vmin #6ad35a, 0 .5vmin 0 rgba(0, 0, 0, .12); }
-.cabane-btn { margin-left: auto; display: flex; align-items: center; gap: 1vmin; height: 10vmin; padding: 0 1.6vmin 0 .8vmin;
-  border-radius: 5vmin; background: #fff; box-shadow: 0 .6vmin 0 rgba(0, 0, 0, .12); cursor: pointer; }
-.cabane-btn .icone { width: 9vmin; height: 9vmin; display: block; }
-.cabane-btn svg { width: 100%; height: 100%; display: block; }
-.cabane-btn .compte { display: flex; gap: .4vmin; }
-.cabane-btn .compte svg { width: 5vmin; height: 5vmin; }
-.cabane-btn .compte:empty { display: none; }
 
 /* ---------- Le potager ----------
    paysage : jardin | étagère (colonne) ; portrait : jardin, puis l'étagère en bas (rangée). */
@@ -59,12 +52,3 @@ body { --case: 15vmin; }
 #fx > * { will-change: transform, opacity; }
 .flyer svg, .spark svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
-/* ---------- La cabane des récoltes ---------- */
-.cabane { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; background: rgba(40, 30, 20, .45); }
-.murs { width: min(92vw, 150vmin); max-height: 88vh; padding: 3vmin; border-radius: 3vmin; background: #b7804c;
-  background-image: repeating-linear-gradient(90deg, rgba(0, 0, 0, .07) 0 .5vmin, transparent .5vmin 9vmin);
-  box-shadow: inset 0 0 0 1vmin #8a5a34, 0 2vmin 4vmin rgba(0, 0, 0, .3); }
-.cagettes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3vmin; }
-.cagettes > div { background: rgba(255, 255, 255, .25); border-radius: 2vmin; padding: 1vmin; }
-.cagettes svg { width: 100%; height: auto; display: block; overflow: visible; aspect-ratio: 100 / 80; }
-.cagettes .vide { opacity: .35; }

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="thea-build" content="20261211-0317-a3c25b">
+  <meta name="thea-build" content="20261213-1238-51f3e6">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -17,11 +17,10 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Bande du haut : boutons du kit (rangés dedans), mode facile (parents), la cabane des récoltes -->
+  <!-- Bande du haut : boutons du kit (rangés dedans), mode facile (parents) -->
   <header class="bar">
     <div class="kit"></div>
     <button id="easy-btn" class="easy-btn" aria-label="Mode facile">🐣</button>
-    <div id="cabane-btn" class="cabane-btn" role="button" aria-label="La cabane des récoltes"><span class="icone"></span><span id="cabane-compte" class="compte"></span></div>
   </header>
 
   <!-- Le potager : le jardin (ciel + terre en coupe, hérisson, parcelle, tonneau) | l'étagère à outils (pelle, sachet, arrosoir, panier) -->
@@ -34,9 +33,6 @@
       <div class="case panier-case"><div id="panier" class="panier" aria-label="Panier"></div></div>
     </div>
   </main>
-
-  <!-- La cabane des récoltes : une cagette par légume. Une tape n'importe où la referme. -->
-  <section id="cabane" class="cabane hidden"><div class="murs"><div class="cagettes"></div></div></section>
 
   <div id="items"></div>
   <div id="fx" aria-hidden="true"></div>

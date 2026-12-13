@@ -1,12 +1,12 @@
 /* ====== Le potager de Théa : moteur ======
    Une partie = un légume, du sachet au panier : creuser à la pelle → verser les graines → reboucher au doigt →
    remplir l'arrosoir au robinet du tonneau et arroser → chasser le nuage → la plante pousse (sol en coupe) → récolter
-   (tirer la racine vers le haut, ou décrocher le fruit) et tout mettre dans le panier → fête, la récolte va dans la cabane.
+   (tirer la racine vers le haut, ou décrocher le fruit) et tout mettre dans le panier → fête, puis partie suivante.
    Le hérisson montre dans sa bulle le légume, puis ce qu'il faut faire. Mauvais outil : il dit non de la tête, l'outil revient.
    Jamais de « faux ». Contenu : content.js ; dessins : art.js ; briques : gestes.js. */
 
 const pelleEl = $('#pelle'), sachetEl = $('#sachet'), arrosoirEl = $('#arrosoir'), panierEl = $('#panier'),
-  cabaneBtn = $('#cabane-btn'), cabaneEl = $('#cabane'), compteEl = $('#cabane-compte'), jardinEl = $('#jardin');
+  jardinEl = $('#jardin');
 scene.innerHTML = SCENE();
 const herisson = sid('herisson'), bulle = sid('bulle'), bulleIn = sid('bulle-in'), trou = sid('trou'), tas = sid('tas'),
   rebouchePath = sid('rebouche'), grainesG = sid('graines'), planteG = sid('plante'), mouille = sid('mouille'),
@@ -26,7 +26,6 @@ const game = {
   stage: 0,                // stade de pousse 0 → 4
   items: [],               // récoltes : { v, i, node, d, out, done }
   panier: [],              // ce qui est dans le panier (cette partie)
-  cabane: {},              // { radis: n, … } gardé sur la tablette
   refus: 0,                // gestes refusés (pour les tests)
 };
 const V = () => VEGS[game.veg];
@@ -562,7 +561,7 @@ function makePull(it) {
   })[0];
 }
 
-/* ====== Fête : le hérisson croque, la récolte part dans la cabane ====== */
+/* ====== Fête : le hérisson croque, le panier se vide, partie suivante ====== */
 function fete() {
   game.phase = 'fete';
   armHelp();
@@ -575,28 +574,10 @@ function fete() {
     later(.5, () => { bouche.innerHTML = FACE.content(); sound('couic'); happy(); });
   });
   later(1.6, () => {
-    const from = centerOf(panierEl), to = centerOf(cabaneBtn);
-    game.panier.forEach((v, k) => later(k * .15, () => fly(itemSVG(v), from, to, { size: 7, dur: .6, endScale: .4 })
-      .then(() => { game.cabane[v] = Math.min(SETTINGS.cabaneMax, (game.cabane[v] || 0) + 1); saveCabane(); pop(cabaneBtn); })));
-    game.panier = []; panierEl.innerHTML = TOOL.panier([]);
+    game.panier = []; panierEl.innerHTML = TOOL.panier([]); pop(panierEl);
   });
   later(3.6, startRound);
 }
-
-/* ====== La cabane des récoltes (gardée sur la tablette) ====== */
-function loadCabane() { try { game.cabane = JSON.parse(store.get('potager.cabane') || '{}') || {}; } catch (e) { game.cabane = {}; } drawCabaneBtn(); }
-function saveCabane() { store.set('potager.cabane', JSON.stringify(game.cabane)); drawCabaneBtn(); }
-function drawCabaneBtn() {
-  $('.icone', cabaneBtn).innerHTML = SHED();
-  compteEl.innerHTML = Object.keys(VEGS).filter(v => game.cabane[v]).slice(0, 4).map(v => icon(VEG_ICON[v]())).join('');
-}
-cabaneBtn.onclick = () => {
-  $('.cagettes', cabaneEl).innerHTML = Object.keys(VEGS).map(v =>
-    `<div class="${game.cabane[v] ? '' : 'vide'}">${CRATE(v, game.cabane[v] || 0)}</div>`).join('');
-  cabaneEl.classList.remove('hidden');
-  gsap.fromTo($('.murs', cabaneEl), { scale: .7, opacity: 0 }, { scale: 1, opacity: 1, duration: .35, ease: 'back.out(2)' });
-};
-cabaneEl.onclick = () => cabaneEl.classList.add('hidden');
 
 /* ====== Une partie ====== */
 function chooseVeg() {
@@ -653,7 +634,8 @@ addEventListener('resize', () => gsap.delayedCall(.05, () => {
 /* ====== Démarrage ====== */
 const hash = new URLSearchParams(location.hash.slice(1));
 game.forced = hash.get('v'); game.forcedImprevu = hash.get('i');
-loadCabane(); Mode.set(Mode.easy);
+try { localStorage.removeItem('potager.cabane') } catch (e) {}   // ancienne cabane des récoltes (retirée le 13/12/2026)
+Mode.set(Mode.easy);
 if (window.TheaKit) { TheaKit.dock($('.bar .kit')); if (TheaKit.buildIn) TheaKit.buildIn($('.bar')); }
 startRound();
 if (hash.get('s')) skipTo(hash.get('s'));

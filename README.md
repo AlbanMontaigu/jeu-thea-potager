@@ -15,7 +15,7 @@ Une partie, un légume :
 5. **Imprévu** (un par partie, à tour de rôle) : des **mauvaises herbes** (pissenlits) poussent sur la parcelle, on les **tire vers le haut** (elles résistent puis sortent et s'envolent) ; ou une **limace** rampe vers les graines, on la **prend et on la dépose loin** de la parcelle (reposée dessus, elle y retourne).
 6. **Soleil** : un nuage gris cache le soleil ; le glisser au loin. La plante pousse en 4 stades (germe, jeunes feuilles, fleurs, mûre), les racines grossissent sous la terre.
 7. **Récolter** : radis et carottes se **tirent vers le haut** (ils résistent, puis sortent d'un coup) ; tomates et fraises se **décrochent** en tirant. Puis les glisser dans le panier. Lâché ailleurs : il se pose sur la terre et attend.
-8. **Fête** : confettis, le hérisson croque, la récolte part dans **la cabane** (bouton en haut à droite : une cagette par légume, gardée sur la tablette). Partie suivante avec un autre légume.
+8. **Fête** : confettis, le hérisson croque, le panier se vide. Partie suivante avec un autre légume.
 
 **Objectifs visibles** (29/11/2026) : en bas du jardin, une **frise** en bois montre toutes les étapes de la partie (cochées en vert quand c'est fait, celle en cours en grand avec un anneau doré, les suivantes pâles) ; une tape sur la pastille en cours fait montrer le geste par la main. Un **anneau en pointillés** qui tourne entoure l'endroit où agir : la parcelle (creuser, semer, reboucher, arroser), la place sous le robinet (arrosoir vide), puis le robinet. En portrait, la frise s'installe en grand dans la terre libre.
 
