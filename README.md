@@ -1,6 +1,6 @@
 # Le potager de Théa
 
-Jeu pour Théa (3 ans), sur tablette, sans texte ni voix : https://potager.montaigu.org (derrière Cloudflare Access).
+Jeu pour Théa (3 ans), sur tablette, sans texte ni voix : https://thea.montaigu.org/potager/ (derrière Cloudflare Access).
 
 ## Le jeu
 
