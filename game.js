@@ -27,9 +27,16 @@ const game = {
   items: [],               // récoltes : { v, i, node, d, out, done }
   panier: [],              // ce qui est dans le panier (cette partie)
   refus: 0,                // gestes refusés (pour les tests)
+  essais: 0,               // essais manqués dans l'étape en cours (assistance progressive)
 };
 const V = () => VEGS[game.veg];
+let heapDrawn = -1;
+const setHeap = h => { h = Math.round(h * 40) / 40; if (h !== heapDrawn) { heapDrawn = h; tas.innerHTML = HEAP_SVG(h); } };   // ne redessine que si ça change
 const xsOf = v => VEGS[v].items.map(it => it.x);
+/* Assistance progressive (13/12/2026) : chaque essai manqué dans une étape rend la suite plus tolérante (seuils
+   divisés, aimants agrandis, jusqu'à ×2) et fait bouger le bouton 👆 — sans jamais montrer l'aide toute seule. */
+const aid = () => 1 + Math.min(game.essais, 3) / 3;
+function essai() { game.essais++; if (game.essais >= 2) aide.nudge(); }
 
 /* ====== Le hérisson et sa bulle ====== */
 function say(key) {
@@ -160,7 +167,8 @@ function showHelp(withHand) {
 
 /* ====== Changer d'étape ====== */
 function setPhase(p) {
-  game.phase = p;
+  if (p === game.phase && ['desherbe', 'limace', 'soleil'].includes(p)) return;   // déjà lancée (deux fins de geste presque en même temps)
+  game.phase = p; game.essais = 0;
   refreshBubble();
   drawChemin();
   armHelp();
@@ -172,7 +180,7 @@ const nextAfter = p => game.steps[game.steps.indexOf(p) + 1];
 
 /* ====== 1. Creuser à la pelle ====== */
 function digBy(amount) {
-  if (game.phase !== 'creuse') return;
+  if (game.phase !== 'creuse' || game.depth >= 1) return;
   const before = Math.floor(game.depth * SETTINGS.coups);
   game.depth = Math.min(1, game.depth + amount);
   trou.setAttribute('d', HOLE(game.depth));
@@ -184,15 +192,29 @@ function digBy(amount) {
 function scoop(n) {
   sound('pelle');
   const from = svgPt(SPOTS.trou.x + SPOTS.trou.w / 2, SOL + 2), to = svgPt(SPOTS.tas.x + SPOTS.tas.w / 2, SOL - 3);
-  fly(CLOD(), from, to, { size: 5, dur: .45 }).then(() => { tas.setAttribute('d', HEAP(n / SETTINGS.coups)); pop(tas); });
+  fly(CLOD(), from, to, { size: 5, dur: .45 }).then(() => { setHeap(n / SETTINGS.coups); pop(tas); });
+}
+/* aidé : la pelle lâchée sur la parcelle (geste approximatif) donne d'elle-même la pelletée commencée */
+function scoopAssist() {
+  const next = (Math.floor(game.depth * SETTINGS.coups + 1e-6) + 1) / SETTINGS.coups;
+  Scope.run(() => gsap.timeline()
+    .to(pelleEl, { rotation: -40, duration: .18, ease: 'power2.in' })
+    .call(Scope.bind(() => digBy(next - game.depth + .001)))
+    .to(pelleEl, { rotation: 0, duration: .2 })
+    .add(pelleDrag.back()));
 }
 const pelleDrag = toolDrag(pelleEl, {
   onMove(d) {
     const over = overPlot(d.pointerX, d.pointerY);
     gsap.to(pelleEl, { rotation: over ? -25 : 0, duration: .15 });
-    if (over && game.phase === 'creuse' && digBy(Math.hypot(d.deltaX, d.deltaY) / (SPOTS.trou.w * U() * SETTINGS.creuse))) d.endDrag();
+    if (over && game.phase === 'creuse' && digBy(Math.hypot(d.deltaX, d.deltaY) * aid() / (SPOTS.trou.w * U() * SETTINGS.creuse))) d.endDrag();
   },
-  onDrop(d) { if (overPlot(d.pointerX, d.pointerY) && game.phase !== 'creuse') non(); return false; },
+  onDrop(d) {
+    const over = overPlot(d.pointerX, d.pointerY);
+    if (over && game.phase === 'creuse' && game.depth < 1) { scoopAssist(); return true; }
+    if (over) non(); else if (game.phase === 'creuse') essai();
+    return false;
+  },
   onTap() {
     if (game.phase !== 'creuse') return non(pelleEl);
     if (!Mode.easy) return hop(pelleEl, svgPt(SPOTS.parcelle.cx, SOL));
@@ -219,15 +241,29 @@ function pourTick() {
     later(.6, () => setPhase('rebouche'));
   }
 }
+function pourRest() {
+  const n = V().grains - game.seeds;
+  Scope.run(() => gsap.timeline()
+    .to(sachetEl, { rotation: 150, duration: .2 })
+    .call(Scope.bind(() => { for (let k = 0; k < n; k++) later(k * .18, pourTick); }))
+    .to(sachetEl, { x: 0, y: 0, scale: 1, rotation: 0, duration: .45, ease: 'back.out(1.4)', delay: n * .18 + .25 }));
+}
 function startPour() { if (!pourCall) pourCall = gsap.to({}, { duration: .2, repeat: -1, onRepeat: pourTick }); }
 function stopPour() { if (pourCall) { pourCall.kill(); pourCall = null; } gsap.to(sachetEl, { rotation: 0, duration: .2 }); }
 const sachetDrag = toolDrag(sachetEl, {
   onMove(d) {
-    const over = overPlot(d.pointerX, d.pointerY, { top: 26 });
+    const over = overPlot(d.pointerX, d.pointerY, { top: 36 });
     if (over && game.phase === 'seme') { gsap.to(sachetEl, { rotation: 150, duration: .25 }); startPour(); }
     else stopPour();
   },
-  onDrop(d) { stopPour(); if (overPlot(d.pointerX, d.pointerY, { top: 26 }) && game.phase !== 'seme' && game.seeds === 0) non(); return false; },
+  onDrop(d) {
+    stopPour();
+    const over = overPlot(d.pointerX, d.pointerY, { top: 36 });
+    // aidé : lâché au-dessus de la parcelle, le sachet reste penché et finit de verser, puis rentre
+    if (over && game.phase === 'seme' && game.seeds < V().grains) { pourRest(); return true; }
+    if (over && game.seeds === 0) non(); else if (game.phase === 'seme') essai();
+    return false;
+  },
   onTap() {
     if (game.phase !== 'seme') return non(sachetEl);
     if (!Mode.easy) return hop(sachetEl, svgPt(SPOTS.parcelle.cx, SOL));
@@ -242,11 +278,11 @@ const sachetDrag = toolDrag(sachetEl, {
 
 /* ====== 3. Reboucher en frottant la terre du doigt ====== */
 function fillBy(amount, p) {
-  if (game.phase !== 'rebouche') return;
+  if (game.phase !== 'rebouche' || game.fill >= 1) return;
   game.fill = Math.min(1, game.fill + amount);
   const f = game.fill;
   trou.setAttribute('d', HOLE(game.depth * (1 - f)));
-  tas.setAttribute('d', HEAP(1 - f));
+  setHeap(1 - f);
   const T = SPOTS.trou;
   rebouchePath.setAttribute('d', f > .02 ? `M${T.x} ${SOL} Q${T.x + T.w / 2} ${SOL + T.prof * 2 * game.depth * (1 - f)} ${T.x + T.w} ${SOL} Q${T.x + T.w / 2} ${SOL - 2.4 * f} ${T.x} ${SOL}Z` : '');
   sound('terre', 260);
@@ -257,7 +293,7 @@ function fillBy(amount, p) {
 const rubProxy = el('div'); rubProxy.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px'; itemsEl.appendChild(rubProxy);
 let rubHand = null;
 Draggable.create(rubProxy, {
-  type: 'x,y', trigger: parcelleHit, zIndexBoost: false, minimumMovement: 2,
+  type: 'x,y', trigger: parcelleHit, zIndexBoost: false, minimumMovement: 1,
   onPress() {
     if (game.phase !== 'rebouche') return;
     rubHand = el('div', 'flyer', HAND()); fx.appendChild(rubHand); rubHand.style.width = rubHand.style.height = '10vmin';
@@ -265,25 +301,37 @@ Draggable.create(rubProxy, {
   },
   onDrag() {
     if (rubHand) gsap.set(rubHand, { x: this.pointerX, y: this.pointerY });
-    if (game.phase === 'rebouche' && overPlot(this.pointerX, this.pointerY, { top: 10, bottom: 14 }))
-      fillBy(Math.hypot(this.deltaX, this.deltaY) / (SPOTS.trou.w * U() * SETTINGS.rebouche), { x: this.pointerX, y: this.pointerY });
+    if (game.phase === 'rebouche' && overPlot(this.pointerX, this.pointerY, { top: 18, bottom: 22 }))
+      fillBy(Math.hypot(this.deltaX, this.deltaY) * aid() / (SPOTS.trou.w * U() * SETTINGS.rebouche), { x: this.pointerX, y: this.pointerY });
   },
-  onRelease() { if (rubHand) { rubHand.remove(); rubHand = null; } gsap.set(rubProxy, { x: 0, y: 0 }); },
+  onRelease() {
+    if (rubHand) { rubHand.remove(); rubHand = null; } gsap.set(rubProxy, { x: 0, y: 0 });
+    // aidé : déjà bien frotté (60 %) → la terre finit de retomber d'elle-même ; sinon l'essai rend la suite plus facile
+    if (game.phase !== 'rebouche' || !this.isDragging) return;
+    if (game.fill >= 1) return;
+    if (game.fill >= .6) { const r = 1 - game.fill; for (let k = 0; k < 4; k++) later(.1 + k * .12, () => fillBy(r / 4 + .001)); }
+    else essai();
+  },
   onClick() {
-    if (game.phase === 'rebouche') fillBy(Mode.easy ? .34 : .04, { x: this.pointerX, y: this.pointerY });
+    if (game.phase === 'rebouche') fillBy(Mode.easy ? .34 : .08, { x: this.pointerX, y: this.pointerY });
     else if (game.phase === 'creuse' || game.phase === 'seme') { pop(bulle); aide.nudge(); }   // taper la terre sans outil : le guide réagit, le bouton 👆 bouge
   },
 });
 
 /* ====== 4. Remplir l'arrosoir au robinet, puis arroser ====== */
 function canSize() { return arrosoirEl.getBoundingClientRect().width / (gsap.getProperty(arrosoirEl, 'scale') || 1); }
-function park(instant = false) {
-  game.parked = true;
+/* pose de l'arrosoir sous le robinet (transform en pixels, recalculée à chaque fois : l'écran a pu tourner) */
+function parkPose() {
   const s = 13 * U() / canSize();
   const x0 = gsap.getProperty(arrosoirEl, 'x'), y0 = gsap.getProperty(arrosoirEl, 'y');
   const c = centerOf(arrosoirEl), nat = { x: c.x - x0, y: c.y - y0 };
   const g = svgPt(SPOTS.garage.x, SOL), h = canSize() * s;
-  const to = { x: g.x - nat.x, y: g.y - h / 2 - nat.y, scale: s, rotation: 0 };
+  return { x: g.x - nat.x, y: g.y - h / 2 - nat.y, scale: s, rotation: 0 };
+}
+function park(instant = false) {
+  game.parked = true;
+  stopHop(arrosoirEl);
+  const to = parkPose();
   if (instant) gsap.set(arrosoirEl, to); else gsap.to(arrosoirEl, { ...to, duration: .35, ease: 'power2.out' });
   bump(robinetHit.parentNode);
   armHelp(); updateTarget();
@@ -310,7 +358,7 @@ robinetHit.addEventListener('click', () => { fillCan(); armHelp(); });
 
 let waterCall = null;
 function waterTick() {
-  if (game.phase !== 'arrose' || game.water <= 0) { stopWater(); refreshBubble(); return; }
+  if (game.phase !== 'arrose' || game.water <= 0) { stopWater(); if (!canDrag.isDragging && game.phase === 'arrose') canHome(); refreshBubble(); return; }
   const dt = .12;
   game.water = Math.max(0, game.water - dt / SETTINGS.arrose);
   game.wet = Math.min(1, game.wet + dt / SETTINGS.arrose);
@@ -326,17 +374,20 @@ function waterTick() {
     later(.3, () => { canHome(); setPhase(nextAfter('arrose')); });
   }
 }
-function startWater() { if (!waterCall) { waterCall = gsap.to({}, { duration: .12, repeat: -1, onRepeat: waterTick }); gsap.to(arrosoirEl, { rotation: -35, duration: .2 }); } }
+function startWater() { if (!waterCall && game.wet < 1) { waterCall = gsap.to({}, { duration: .12, repeat: -1, onRepeat: waterTick }); gsap.to(arrosoirEl, { rotation: -35, duration: .2 }); } }
 function stopWater() { if (waterCall) { waterCall.kill(); waterCall = null; } gsap.to(arrosoirEl, { rotation: 0, duration: .2 }); }
 const canHome = () => { unpark(); gsap.to(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0, duration: .45, ease: 'back.out(1.4)' }); };
-const overBarrel = d => hitTest(d.pointerX, d.pointerY, tonneau, vm(4)) || toUnits(d.pointerX, d.pointerY).x > SPOTS.garage.x - 6 && toUnits(d.pointerX, d.pointerY).x < SPOTS.tonneau.x + SPOTS.tonneau.w && Math.abs(toUnits(d.pointerX, d.pointerY).y - SOL + 8) < 14;
+// aimant du tonneau (tolérant) : tout le coin à droite de la parcelle, du haut du tonneau à un peu sous le sol
+const overBarrel = d => { const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle, T = SPOTS.tonneau;
+  return hitTest(d.pointerX, d.pointerY, tonneau, vm(8)) || u.x > P.x + P.w + 1 && u.x < T.x + T.w + 8 && u.y > T.y - 10 && u.y < SOL + 14; };
+// au-dessus de la parcelle pour arroser (tolérant)
+const overWater = d => { const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle; return u.x > P.x - 10 && u.x < P.x + P.w + 12 && u.y < SOL + 2 && u.y > SOL - 55; };
 let refusedThisDrag = false;
 const canDrag = toolDrag(arrosoirEl, {
-  onPress() { refusedThisDrag = false; if (game.parked) { unpark(); gsap.to(arrosoirEl, { scale: 1.05, duration: .15 }); } },
+  onPress() { refusedThisDrag = false; if (game.parked) gsap.killTweensOf(arrosoirEl, 'scale'); },
+  onStart() { if (game.parked) { unpark(); gsap.to(arrosoirEl, { scale: 1.05, duration: .15 }); } },   // pris sous le robinet (une tape ne le décroche pas)
   onMove(d) {
-    const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle;
-    const above = u.x > P.x - 4 && u.x < P.x + P.w + 14 && u.y < SOL - 2 && u.y > SOL - 45;
-    if (!above) return stopWater();
+    if (!overWater(d)) return stopWater();
     if (game.phase === 'arrose' && game.water > 0) return startWater();
     stopWater();
     if (!refusedThisDrag && game.water > 0 && ['creuse', 'seme', 'rebouche'].includes(game.phase)) { refusedThisDrag = true; non(); }
@@ -345,9 +396,16 @@ const canDrag = toolDrag(arrosoirEl, {
   onDrop(d) {
     stopWater();
     if (overBarrel(d) && game.water < SETTINGS.capacite - .01) { park(); return true; }
+    // aidé : lâché plein au-dessus de la parcelle, il reste penché et finit d'arroser, puis rentre
+    if (overWater(d) && game.phase === 'arrose' && game.water > 0 && game.wet < 1) { startWater(); return true; }
+    if (game.phase === 'arrose') essai();
     unpark(); return false;
   },
   onTap() {
+    if (game.parked) {   // posé sous le robinet : une tape ne le décroche pas (il garde sa taille) ; vide, c'est le robinet qu'il faut taper
+      const pose = parkPose(); gsap.to(arrosoirEl, { scale: pose.scale, duration: .15 });
+      if (!Mode.easy) return game.water < .2 ? bump(robinetHit.parentNode) : hop(arrosoirEl, svgPt(SPOTS.parcelle.cx, SOL - 12), pose);
+    }
     if (!Mode.easy) return hop(arrosoirEl, game.water < .2 ? svgPt(SPOTS.garage.x, SOL - 6) : svgPt(SPOTS.parcelle.cx, SOL - 12));
     if (game.water < .2) { park(); later(.45, fillCan); return; }
     if (game.phase !== 'arrose') return non(arrosoirEl);
@@ -373,18 +431,25 @@ function weedsIn() {
       onPress() { gsap.killTweensOf(w.node); },
       onDrag() {
         if (w.out) return;
-        // elle résiste (bouge moins que le doigt), puis sort d'un coup
-        if (-this.y > SETTINGS.arrache * U()) return pullWeed(w, this);
+        // elle résiste (bouge moins que le doigt), puis sort d'un coup ; tirer en biais vers le haut compte aussi
+        if (upPull(this) > SETTINGS.arrache * U() / aid()) return pullWeed(w, this);
         gsap.set(w.node, { x: this.x * .12, y: Math.min(0, this.y) * .4, rotation: Math.sin(this.y / 6) * 6 });
       },
-      onDragEnd() { if (!w.out) gsap.to(w.node, { x: 0, y: 0, rotation: 0, duration: .5, ease: 'elastic.out(1, .5)' }); },
-      onClick() { if (Mode.easy) return pullWeed(w); gsap.fromTo(w.node, { y: 0 }, { keyframes: { y: [0, -vm(2), 0] }, duration: .35 }); },
+      onDragEnd() {
+        if (w.out) return;
+        // aidé : bien tirée vers le haut (60 %) puis lâchée → elle sort quand même
+        if (upPull(this) > SETTINGS.arrache * U() * .6 / aid()) return pullWeed(w);
+        essai(); gsap.to(w.node, { x: 0, y: 0, rotation: 0, scale: 1, duration: .5, ease: 'elastic.out(1, .5)' });
+      },
+      onClick() { if (Mode.easy) return pullWeed(w); jig(w.node); },
     })[0];
     return w;
   });
   const mine = weeds;
   Scope.run(() => () => mine.forEach(w => { w.d.kill(); w.node.remove(); }));
 }
+/* combien on a tiré vers le haut (le haut compte entier, le côté un peu) */
+const upPull = d => -d.y + Math.abs(d.x) * .35;
 function pullWeed(w, drag) {
   w.out = true;
   if (drag && drag.isDragging) drag.endDrag();
@@ -414,7 +479,8 @@ function slugIn() {
       .call(miam);
   });
   const P = SPOTS.parcelle;
-  const away = u => u.x < P.x - 5 || u.x > P.x + P.w + 5;
+  // loin de la parcelle : lâchée hors de la planche, ou emportée assez loin d'un côté (tolérant)
+  const away = (u, dx) => u.x < P.x - 2 || u.x > P.x + P.w + 2 || Math.abs(dx) > SETTINGS.limaceLoin * U() / aid();
   const leave = (ux) => {
     if (me.gone) return; me.gone = true; me.d.disable(); node.style.pointerEvents = 'none'; stopMiam();
     const dir = ux < P.cx ? -1 : 1;
@@ -427,13 +493,13 @@ function slugIn() {
     later(1.2, () => setPhase(nextAfter('limace')));
   };
   me.d = Draggable.create(node, {
-    type: 'x,y', zIndexBoost: true, minimumMovement: 4,
-    onPress() { gsap.killTweensOf(node); stopMiam(); gsap.set(node, { scaleY: 1, scale: 1.1 }); },
+    type: 'x,y', zIndexBoost: true, minimumMovement: 3,
+    onPress() { stopHop(node); gsap.killTweensOf(node); stopMiam(); gsap.set(node, { scaleY: 1, scale: 1.1 }); },
     onDragEnd() {
       const u = toUnits(this.pointerX, this.pointerY);
-      if (away(u) && Math.abs(u.x - L.to) > SETTINGS.limaceLoin) return leave(u.x);
+      if (away(u, this.x)) return leave(Math.abs(u.x - L.to) < 8 ? L.to + Math.sign(this.x || -1) * 30 : u.x);
       // reposée sur la parcelle : elle y retourne
-      gsap.to(node, { x: 0, y: 0, scale: 1, duration: .5, ease: 'elastic.out(1, .6)' });
+      essai(); gsap.to(node, { x: 0, y: 0, scale: 1, duration: .5, ease: 'elastic.out(1, .6)' });
     },
     onClick() {
       gsap.set(node, { scale: 1 });
@@ -465,9 +531,13 @@ function cloudIn() {
     grow();
   };
   const d = Draggable.create(cloud, {
-    type: 'x,y', zIndexBoost: false, minimumMovement: 6,
-    onDrag() { if (Math.abs(this.x) > 12 * U() || Math.abs(this.y) > 14 * U()) go(this.x >= 0 ? 1 : -1); },
-    onDragEnd() { if (game.phase === 'soleil') gsap.to(cloud, { x: 0, y: 0, duration: .6, ease: 'elastic.out(1, .6)' }); },
+    type: 'x,y', zIndexBoost: false, minimumMovement: 3,
+    onDrag() { if (Math.abs(this.x) > 6 * U() / aid() || Math.abs(this.y) > 8 * U() / aid()) go(this.x >= 0 ? 1 : -1); },
+    onDragEnd() {
+      if (game.phase !== 'soleil') return;
+      if (Math.abs(this.x) > 2.5 * U()) return go(this.x >= 0 ? 1 : -1);   // aidé : poussé un peu d'un côté → il s'en va
+      essai(); gsap.to(cloud, { x: 0, y: 0, duration: .6, ease: 'elastic.out(1, .6)' });
+    },
     onClick() { if (Mode.easy) go(1); else gsap.fromTo(cloud, { x: 0 }, { keyframes: { x: [0, vm(4), 0] }, duration: .5 }); },
   })[0];
   Scope.run(() => () => d.kill());
@@ -503,6 +573,22 @@ function restOffset(it) {
   const I = ITEM[it.v], A = VEGS[it.v].items[it.i];
   return VEGS[it.v].kind === 'racine' ? { x: 0, y: -(I.vb[1] + I.vb[3]) * U() } : { x: 0, y: (SOL - 4.6 - A.y) * U() };
 }
+/* Pose de repos d'une récolte : accrochée (sur la plante, dans la terre) ou posée sur la terre ; jamais entre les deux.
+   Tout ce qui la bouge (glisser, saut, rebond) finit ici, et un appui qui coupe une animation l'y ramène :
+   c'était le bug « légumes en l'air » (13/12/2026 : sauts relatifs coupés et cumulés, échelle d'appui jamais remise). */
+const homeOf = it => it.out ? { ...restOffset(it), rotation: 0, scale: 1 } : { x: 0, y: 0, rotation: 0, scale: 1 };
+function settle(it, anim = true) {
+  if (it.done) return;
+  stopHop(it.node);
+  if (!anim) { gsap.killTweensOf(it.node); return gsap.set(it.node, homeOf(it)); }
+  gsap.to(it.node, { ...homeOf(it), duration: .5, ease: it.out ? 'bounce.out' : 'elastic.out(1, .5)', overwrite: true });
+}
+/* lâché vers le panier ? (tolérant) : près de lui, sur l'étagère, ou bien rapproché de lui depuis l'endroit où on l'a pris */
+function towardBasket(px, py, from) {
+  const b = centerOf(panierEl), d = Math.hypot(px - b.x, py - b.y), k = aid();
+  if (d < vm(20) * k || hitTest(px, py, $('#etagere'), vm(2))) return true;
+  return from && d < Math.hypot(from.x - b.x, from.y - b.y) * (1 - .45 / k);
+}
 function harvestReady() {
   game.items = VEGS[game.veg].items.map((A, i) => {
     const it = { v: game.veg, i, node: el('div', 'item recolte', itemSVG(game.veg)), out: false, done: false };
@@ -523,7 +609,7 @@ function detach(it) {
   if (VEGS[it.v].kind === 'racine') burst(c.x, c.y + vm(3), () => CLOD(), 5, 2.4);
 }
 function toBasket(it) {
-  it.done = true; it.d.disable();
+  it.done = true; it.d.disable(); stopHop(it.node); gsap.killTweensOf(it.node);
   const r = it.node.getBoundingClientRect();
   it.node.style.visibility = 'hidden';
   sound('panier');
@@ -535,28 +621,32 @@ function toBasket(it) {
   armHelp();
 }
 function makePull(it) {
-  const racine = VEGS[it.v].kind === 'racine', thr = () => SETTINGS.arrache * U();
+  const racine = VEGS[it.v].kind === 'racine', thr = () => SETTINGS.arrache * U() / aid();
+  const pulled = d => racine ? upPull(d) : Math.hypot(d.x, d.y);
   return Draggable.create(it.node, {
-    type: 'x,y', zIndexBoost: true, minimumMovement: 4,
-    onPress() { gsap.killTweensOf(it.node); if (it.out) gsap.to(it.node, { scale: 1.1, duration: .12 }); },
+    type: 'x,y', zIndexBoost: true, minimumMovement: 3,
+    onPress() { stopHop(it.node); gsap.killTweensOf(it.node); it.from = centerOf(it.node); if (it.out) gsap.to(it.node, { scale: 1.1, duration: .12 }); },
+    onRelease() { if (!this.isDragging) settle(it); },   // appui sans glisser : reprend sa pose (la tape fait ensuite son effet)
     onDrag() {
       if (it.out) return;
       // encore accroché : il résiste (bouge moins que le doigt), puis cède d'un coup
-      const pulled = racine ? -this.y : Math.hypot(this.x, this.y);
-      if (pulled > thr()) { detach(it); return; }
+      if (pulled(this) > thr()) { detach(it); return; }
       gsap.set(it.node, racine ? { x: this.x * .12, y: Math.min(0, this.y) * .4, rotation: Math.sin(this.y / 6) * 6 }
         : { x: this.x * .3, y: this.y * .3, rotation: this.x * .2 });
     },
     onDragEnd() {
-      if (!it.out) return gsap.to(it.node, { x: 0, y: 0, rotation: 0, duration: .5, ease: 'elastic.out(1, .5)' });
-      if (hitTest(this.pointerX, this.pointerY, panierEl.parentNode, vm(2))) return toBasket(it);
-      const o = restOffset(it);      // lâché ailleurs : il se pose sur la terre, à sa place
-      gsap.to(it.node, { x: o.x, y: o.y, rotation: 0, scale: 1, duration: .5, ease: 'bounce.out' });
+      if (!it.out) {
+        // aidé : bien tiré (60 %) puis lâché → il cède quand même et se pose sur la terre
+        if (pulled(this) > thr() * .6) detach(it); else essai();
+        return settle(it);
+      }
+      if (towardBasket(this.pointerX, this.pointerY, it.from)) return toBasket(it);
+      essai(); settle(it);      // lâché ailleurs : il se pose sur la terre, à sa place
     },
     onClick() {
       if (Mode.easy) { if (!it.out) detach(it); return toBasket(it); }
-      if (!it.out) gsap.fromTo(it.node, { y: 0 }, { keyframes: { y: [0, -vm(2), 0] }, rotation: 0, duration: .35 });
-      else hop(it.node, centerOf(panierEl));
+      if (!it.out) jig(it.node);
+      else { const h = homeOf(it); hop(it.node, centerOf(panierEl), h); }
     },
   })[0];
 }
@@ -596,7 +686,7 @@ function startRound() {
   game.steps = stepsFor(game.imprevu);
   weeds = []; slug = null; lastDrawn = -1;
   Object.assign(game, { depth: 0, coups: 0, seeds: 0, fill: 0, wet: 0, stage: 0, items: [], panier: [], refus: 0, filling: false });
-  trou.setAttribute('d', ''); tas.setAttribute('d', ''); rebouchePath.setAttribute('d', '');
+  trou.setAttribute('d', ''); setHeap(0); rebouchePath.setAttribute('d', '');
   grainesG.innerHTML = ''; planteG.innerHTML = ''; gsap.set(mouille, { opacity: 0 }); gsap.set(soleil, { opacity: 1 });
   $('.h-bouche', herisson).innerHTML = FACE.content();
   if (game.parked) park(true);
@@ -613,7 +703,7 @@ const stepsFor = imp => STEPS.map(k => k === 'imprevu' ? imp : k);
 function skipTo(step) {
   if (IMPREVUS.includes(step)) { game.imprevu = step; game.steps = stepsFor(step); }
   const order = game.steps.indexOf(step); if (order < 0) return;
-  if (order > 0) { game.depth = 1; trou.setAttribute('d', HOLE(1)); tas.setAttribute('d', HEAP(1)); game.phase = 'seme'; }
+  if (order > 0) { game.depth = 1; trou.setAttribute('d', HOLE(1)); setHeap(1); game.phase = 'seme'; }
   if (order > 1) { for (let k = 0; k < V().grains; k++) { const T = SPOTS.trou, gx = T.x + 3 + (T.w - 6) * (k + .5) / V().grains; grainesG.insertAdjacentHTML('beforeend', `<ellipse cx="${gx}" cy="${SOL + 6}" rx="1.1" ry=".75" fill="${V().graine}"/>`); } game.seeds = V().grains; game.phase = 'rebouche'; }
   if (order > 2) { game.phase = 'rebouche'; fillBy(1); Scope.reset(); game.phase = 'arrose'; }
   if (order > 3) { game.wet = 1; gsap.set(mouille, { opacity: 1 }); }
@@ -621,15 +711,44 @@ function skipTo(step) {
   setPhase(step);
 }
 
-/* ====== Repositionner ce qui flotte au-dessus du jardin quand l'écran change ====== */
-addEventListener('resize', () => gsap.delayedCall(.05, () => {
+/* ====== Repositionner ce qui flotte au-dessus du jardin quand le jardin change de taille ======
+   ResizeObserver sur le jardin (rotation, plein écran, barre d'adresse, mise en page) + resize de la fenêtre :
+   chaque chose reprend sa pose de repos, recalculée avec la nouvelle échelle. */
+function relayout() {
   if (cloud && game.phase === 'soleil') placeCloud(cloud, SPOTS.soleil.x);
-  game.items.forEach(it => { if (it.done) return; placeItem(it); gsap.set(it.node, it.out ? restOffset(it) : { x: 0, y: 0 }); });
-  if (game.parked) park(true);
+  game.items.forEach(it => { if (it.done) return; placeItem(it); if (!it.d.isDragging) settle(it, false); });
+  if (game.parked && !canDrag.isDragging) park(true);
   lastDrawn = stepIndex(); if (game.steps.length) drawChemin();
-  weeds.forEach(w => { if (!w.out) { placeAt(w.node, WEED, w.x); gsap.set(w.node, { x: 0, y: 0 }); } });
-  if (slug && !slug.gone) { placeAt(slug.node, SLUG, SPOTS.limace.to); gsap.set(slug.node, { x: 0, y: 0 }); }
-}));
+  weeds.forEach(w => { if (!w.out) { placeAt(w.node, WEED, w.x); if (!w.d.isDragging) gsap.set(w.node, { x: 0, y: 0, rotation: 0 }); } });
+  if (slug && !slug.gone) { placeAt(slug.node, SLUG, SPOTS.limace.to); if (!slug.d.isDragging) gsap.set(slug.node, { x: 0, y: 0 }); }
+  if (window.fitFond) fitFond();
+}
+let relayoutCall = null;
+const relayoutSoon = () => { if (relayoutCall) relayoutCall.kill(); relayoutCall = gsap.delayedCall(.05, relayout); };
+addEventListener('resize', relayoutSoon);
+if (window.ResizeObserver) new ResizeObserver(relayoutSoon).observe(jardinEl);
+
+/* ====== Le fond peint (Gemini) : sous le SVG, calé pour que sa ligne de sol tombe sur SOL et qu'il couvre tout le jardin ======
+   Image paysage si le jardin est plus large que haut, portrait sinon. Une div à part (background), jamais repeinte en jeu. */
+const fondEl = $('#fond');
+function fitFond() {
+  if (!jardinEl.classList.contains('peint')) return;
+  const r = jardinEl.getBoundingClientRect(), a = toUnits(r.left, r.top), b = toUnits(r.right, r.bottom);
+  const k = r.width / r.height > 1.15 ? 'l' : 'p', [W, H, sol] = PEINT_TAILLES['fond-' + k], ar = W / H;
+  // hauteur (unités) qui couvre le haut, le bas et les côtés, la ligne de sol sur SOL et le milieu sur x = 60
+  const h = Math.max((SOL - a.y) / sol, (b.y - SOL) / (1 - sol), 2 * Math.max(60 - a.x, b.x - 60) / ar) * 1.002;
+  const o = svgPt(60 - h * ar / 2, SOL - sol * h), u = U();
+  Object.assign(fondEl.style, { backgroundImage: `url(art/fond-${k}.webp)`, backgroundSize: `${h * ar * u}px ${h * u}px`,
+    backgroundPosition: `${o.x - r.left}px ${o.y - r.top}px` });
+}
+/* passe au décor peint quand les images sont là (sinon le décor SVG reste) */
+function peindreScene() {
+  const k = jardinEl.getBoundingClientRect().width > jardinEl.getBoundingClientRect().height * 1.15 ? 'l' : 'p';
+  const im = new Image(); im.src = `art/fond-${k}.webp`;
+  im.decode().then(() => { jardinEl.classList.add('peint'); fitFond(); }, () => {});
+  new Image().src = `art/fond-${k === 'l' ? 'p' : 'l'}.webp`;   // l'autre orientation, prête pour la rotation
+  if (PEINT.ok.tonneau) $('#tonneau-corps', scene).innerHTML = `<ellipse cx="${SPOTS.tonneau.x + SPOTS.tonneau.w / 2}" cy="${SOL + .4}" rx="${SPOTS.tonneau.w / 2 + 1}" ry="1.2" fill="#3b2414" opacity=".22"/>` + TONNEAU_PEINT();
+}
 
 /* ====== Démarrage ====== */
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -637,7 +756,11 @@ game.forced = hash.get('v'); game.forcedImprevu = hash.get('i');
 try { localStorage.removeItem('potager.cabane') } catch (e) {}   // ancienne cabane des récoltes (retirée le 13/12/2026)
 Mode.set(Mode.easy);
 if (window.TheaKit) { TheaKit.dock($('.bar .kit')); if (TheaKit.buildIn) TheaKit.buildIn($('.bar')); }
-startRound();
-if (hash.get('s')) skipTo(hash.get('s'));
-window.__potager = { game, skipTo, startRound, weeds: () => weeds, slug: () => slug };
+// la première partie attend les images peintes (décodées, 2,5 s au plus) : rien ne change de dessin en cours de route
+PEINT.ready.then(() => {
+  peindreScene();
+  startRound();
+  if (hash.get('s')) skipTo(hash.get('s'));
+  window.__potager = { game, skipTo, startRound, weeds: () => weeds, slug: () => slug };
+});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

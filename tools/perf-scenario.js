@@ -14,6 +14,8 @@ const ensure = async (page, h, want) => { if (await phase(page) !== want) await 
 
 module.exports = {
   hash: '#v=carotte&i=limace',
+  // la partie démarre quand les images peintes sont décodées
+  setup: async (page, h) => { for (let k = 0; k < 60 && !(await page.evaluate(() => !!window.__potager)); k++) await h.wait(100); },
   phases: [
     { name: 'repos', ms: 5000, rest: true },
     { name: 'creuse', ms: 600, run: async (page, h) => {
@@ -41,7 +43,7 @@ module.exports = {
     } },
     { name: 'limace', ms: 4000, rest: true, run: async (page, h) => { await ensure(page, h, 'limace'); await h.wait(1500); } },
     { name: 'pousse', ms: 3000, run: async (page, h) => {
-      await page.evaluate(() => __potager.skipTo('nuage')); await h.wait(900);
+      await page.evaluate(() => __potager.skipTo('soleil')); await h.wait(900);
       const c = await C(page, '.nuage'); if (c) { await down(h, c); await move(h, { x: c.x + 220, y: c.y }, 10); await up(h); }
     } },
     { name: 'recolte', ms: 1500, run: async (page, h) => {

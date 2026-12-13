@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="thea-build" content="20261213-1238-51f3e6">
+  <meta name="thea-build" content="20261213-1335-40e21d">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -25,7 +25,7 @@
 
   <!-- Le potager : le jardin (ciel + terre en coupe, hérisson, parcelle, tonneau) | l'étagère à outils (pelle, sachet, arrosoir, panier) -->
   <main class="potager">
-    <div id="jardin" class="jardin"><svg id="scene" viewBox="0 0 120 100" preserveAspectRatio="xMidYMid meet" overflow="visible"></svg></div>
+    <div id="jardin" class="jardin"><div id="fond" class="fond" aria-hidden="true"></div><svg id="scene" viewBox="0 0 120 100" preserveAspectRatio="xMidYMid meet" overflow="visible"></svg></div>
     <div id="etagere" class="etagere">
       <div class="case"><div id="pelle" class="outil" aria-label="Pelle"></div></div>
       <div class="case"><div id="sachet" class="outil" aria-label="Graines"></div></div>
@@ -44,6 +44,7 @@
   <script src="vendor/confetti.browser.js"></script>
   <script src="thea-kit.js" data-build-pos="bottom-right"></script>
   <script src="content.js"></script>
+  <script src="peint.js"></script>
   <script src="art.js"></script>
   <script src="gestes.js"></script>
   <script src="game.js"></script>

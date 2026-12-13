@@ -41,8 +41,10 @@ function SCENE() {
     <linearGradient id="g-tonneau" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6a3f22"/><stop offset=".35" stop-color="#9a6438"/><stop offset="1" stop-color="#5e3a1f"/></linearGradient>
     <radialGradient id="g-mouille" cx=".5" cy=".2" r=".7"><stop offset="0" stop-color="#2a1608" stop-opacity=".75"/><stop offset="1" stop-color="#2a1608" stop-opacity="0"/></radialGradient>
     <radialGradient id="g-soleil" cx=".5" cy=".5" r=".5"><stop offset=".5" stop-color="#fff4b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff4b0" stop-opacity="0"/></radialGradient>
+    <clipPath id="sous-sol"><rect x="-200" y="${SOL}" width="520" height="300"/></clipPath>
     <linearGradient id="g-eau" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#3a9be0"/></linearGradient>
   </defs>
+  <g class="vec">
   <rect x="-200" y="-300" width="520" height="${300 + SOL}" fill="url(#g-ciel)"/>
   <g class="loin">
     <ellipse cx="60" cy="${SOL + 2}" rx="120" ry="12" fill="url(#g-colline2)"/>
@@ -58,6 +60,7 @@ function SCENE() {
     <rect x="-50" y="${SOL - 7}" width="50" height="1.4"/><rect x="-50" y="${SOL - 3.5}" width="50" height="1.4"/>
     <rect x="122" y="${SOL - 7}" width="40" height="1.4"/><rect x="122" y="${SOL - 3.5}" width="40" height="1.4"/>
   </g>
+  </g>
   <g id="soleil" transform="translate(${SPOTS.soleil.x} ${SPOTS.soleil.y})">
     <circle r="13" fill="url(#g-soleil)"/>
     <g class="rayons" stroke="#ffc93c" stroke-width="1.6" stroke-linecap="round">
@@ -68,6 +71,7 @@ function SCENE() {
     <circle cx="-3.6" cy="1.2" r="1" fill="#ffb37a" opacity=".7"/><circle cx="3.6" cy="1.2" r="1" fill="#ffb37a" opacity=".7"/>
     <path d="M-2.4 1.8 q2.4 2.2 4.8 0" stroke="#7a4a12" stroke-width=".7" fill="none" stroke-linecap="round"/>
   </g>
+  <g class="vec">
   <rect x="-200" y="${SOL}" width="520" height="300" fill="url(#g-terre)"/>
   <rect x="-200" y="${SOL + 7}" width="520" height="1.2" fill="#000" opacity=".06"/><rect x="-200" y="${SOL + 22}" width="520" height="1.2" fill="#000" opacity=".05"/>
   <g class="grain">${grain}</g>
@@ -79,6 +83,7 @@ function SCENE() {
     <path d="M0 0 q3 -3 6 0 t6 0 t5 0" stroke="#e98b8b" stroke-width="2.4" fill="none" stroke-linecap="round"/>
     <path d="M3 -.6 v1.2 M7 -.6 v1.2" stroke="#d27373" stroke-width=".4"/>
     <circle cx="16.2" cy="-.6" r=".5" fill="#3b2414"/>
+  </g>
   </g>
   <g id="parcelle">
     <rect x="${P.x - 1.6}" y="${SOL - 2.4}" width="2.2" height="4.4" rx=".6" fill="url(#g-bois)"/>
@@ -93,7 +98,7 @@ function SCENE() {
     <g id="racines"></g>
     <g id="plante"></g>
   </g>
-  <path id="tas" d="${HEAP(0)}" fill="${C.meuble}"/>
+  <g id="tas"></g>
   <g id="cible" opacity="0"><rect class="anneau" x="0" y="0" width="1" height="1" rx="3" fill="none" stroke="#fff" stroke-width=".9" stroke-dasharray="2.2 1.6" stroke-linecap="round"/></g>
   <ellipse cx="${SPOTS.herisson.x}" cy="${SOL + .6}" rx="11" ry="1.6" fill="#000" opacity=".15"/>
   <g id="herisson" transform="translate(${SPOTS.herisson.x} ${SPOTS.herisson.y})">${HERISSON()}</g>
@@ -102,7 +107,7 @@ function SCENE() {
       fill="#fff" stroke="#e6d7c3" stroke-width=".6"/>
     <g id="bulle-in" transform="translate(${SPOTS.bulle.x + SPOTS.bulle.w / 2 - 8} ${SPOTS.bulle.y + SPOTS.bulle.h / 2 - 8}) scale(.16)"></g>
   </g>
-  <g id="tonneau">
+  <g id="tonneau"><g id="tonneau-corps">
     <ellipse cx="${T.x + T.w / 2}" cy="${SOL + .4}" rx="${T.w / 2 + 2}" ry="1.4" fill="#000" opacity=".18"/>
     <rect x="${T.x}" y="${T.y}" width="${T.w}" height="${T.h}" rx="3" fill="url(#g-tonneau)"/>
     ${[T.x + 5, T.x + 10, T.x + 15].map(x => `<line x1="${x}" y1="${T.y + 1}" x2="${x}" y2="${SOL - 1}" stroke="#4a2c16" stroke-width=".45"/>`).join('')}
@@ -112,10 +117,10 @@ function SCENE() {
     <ellipse cx="${T.x + T.w / 2}" cy="${T.y + .5}" rx="${T.w / 2}" ry="2" fill="#5e3a1f"/>
     <ellipse cx="${T.x + T.w / 2}" cy="${T.y + .9}" rx="${T.w / 2 - 1.4}" ry="1.3" fill="url(#g-eau)"/>
     <circle cx="${T.x + 13}" cy="${SOL - 14}" r="2.2" fill="#3a9be0" opacity=".9"/><circle cx="${T.x + 12.4}" cy="${SOL - 14.6}" r=".6" fill="#fff"/>
-  </g>
+  </g></g>
   <g id="jet" opacity="0"><path d="M${SPOTS.robinet.x - 3.6} ${SPOTS.robinet.y + 3.4} v4" stroke="#5ab8f0" stroke-width="1.4" stroke-linecap="round"/></g>
   <g id="robinet">
-    <rect x="${SPOTS.robinet.x - 4}" y="${SPOTS.robinet.y - 1}" width="${T.x - SPOTS.robinet.x + 4.4}" height="2.2" rx="1" fill="#d6a531"/>
+    <rect x="${SPOTS.robinet.x - 4}" y="${SPOTS.robinet.y - 1}" width="${T.x - SPOTS.robinet.x + 6}" height="2.2" rx="1" fill="#d6a531"/>
     <rect x="${SPOTS.robinet.x - 4.4}" y="${SPOTS.robinet.y - 1}" width="1.8" height="4.4" rx=".8" fill="#d6a531"/>
     <g class="poignee" transform="translate(${SPOTS.robinet.x - .6} ${SPOTS.robinet.y - 1})">
       <rect x="-.6" y="-3" width="1.2" height="3" fill="#b8892a"/><rect x="-2.6" y="-4" width="5.2" height="1.6" rx=".8" fill="#e05a4f"/>
@@ -152,6 +157,13 @@ function HOLE(d) {
   const y = SOL + T.prof * d * 2;
   return `M${T.x} ${SOL} Q${T.x + T.w / 2} ${y} ${T.x + T.w} ${SOL}Z`;
 }
+/* le tas de terre dessiné (dans <g id="tas">) : peint s'il est chargé, sinon le chemin vectoriel */
+function HEAP_SVG(h) {
+  const T = SPOTS.tas; if (h <= 0.01) return '';
+  return PEINT.at('tas', T.x + T.w / 2, SOL + .6, 6.2 * (.35 + .65 * h)) || `<path id="tas-path" d="${HEAP(h)}" fill="${C.meuble}"/>`;
+}
+/* le tonneau peint (sans robinet : le robinet reste dessiné, il bouge) */
+const TONNEAU_PEINT = () => PEINT.at('tonneau', SPOTS.tonneau.x + SPOTS.tonneau.w / 2, SOL + .5, 23.5);
 function HEAP(h) {
   const T = SPOTS.tas; if (h <= 0.01) return '';
   const y = SOL - 8 * h * 2;
@@ -209,10 +221,23 @@ const fleur = (x, y, col = '#fff', coeur = '#ffd23f', r = 1.3) =>
   [0, 72, 144, 216, 288].map(a => `<circle cx="${x + Math.cos(a * Math.PI / 180) * r}" cy="${y + Math.sin(a * Math.PI / 180) * r}" r="${r * .7}" fill="${col}"/>`).join('') +
   `<circle cx="${x}" cy="${y}" r="${r * .55}" fill="${coeur}"/>`;
 
+/* sous la terre : l'autocollant de la récolte, réduit (k), collet au sol, coupé au-dessus du sol (on ne voit que ce qui est enterré) */
+const sousSol = (v, x, k) => PEINT.ok[v] ? `<g class="sous" clip-path="url(#sous-sol)"><g transform="translate(${x} ${SOL}) scale(${k})">${ITEM[v].svg()}</g></g>` : '';
+const germeP = x => PEINT.at('germe', x, SOL + .3, 4) || germe(x);
+/* parties peintes de chaque stade (null = dessin vectoriel) */
+const PLANT_PEINT = {
+  radis: (st, x) => PEINT.ok['fanes-radis'] && (st === 2 ? racine(x, 6) + sousSol('radis', x, .4) + PEINT.at('fanes-radis', x, SOL + .4, 5.6)
+    : racine(x, 8) + sousSol('radis', x, .7) + PEINT.at('fanes-radis', x, SOL + .4, 8.6)),
+  carotte: (st, x) => PEINT.ok['fanes-carotte'] && (st === 2 ? sousSol('carotte', x, .45) + PEINT.at('fanes-carotte', x, SOL + .4, 6.4)
+    : sousSol('carotte', x, .8) + PEINT.at('fanes-carotte', x, SOL + .4, 10.5)),
+  salade: (st, x) => PEINT.ok['salade-jeune'] && racine(x, st === 2 ? 6 : 8) + PEINT.at('salade-jeune', x, SOL + .5, st === 2 ? 3.6 : 6.4),
+  fraise: (st, x) => PEINT.ok['fraise-pied'] && racine(x, st === 2 ? 6 : 8) + (st === 3 ? PEINT.at('fraise-fleurs', x, SOL + .5, 8.8) : PEINT.at('fraise-pied', x, SOL + .5, st === 2 ? 5.2 : 8.8)),
+};
 const PLANT = {
   radis(st, xs) {
     return xs.map(x => {
-      if (st === 1) return germe(x) + racine(x, 4);
+      if (st === 1) return germeP(x) + racine(x, 4);
+      if (st < 4 && PLANT_PEINT.radis(st, x)) return PLANT_PEINT.radis(st, x);
       if (st === 2) return fanes(x, 6, 4) + racine(x, 6) + `<ellipse cx="${x}" cy="${SOL + 1.6}" rx="1.2" ry="1.4" fill="#f7a8bb"/>`;
       if (st === 3) return fanes(x, 9, 5) + racine(x, 8) + `<ellipse cx="${x}" cy="${SOL + 2}" rx="2.4" ry="2.6" fill="#ef6a8d"/>`;
       return '';
@@ -220,7 +245,8 @@ const PLANT = {
   },
   carotte(st, xs) {
     return xs.map(x => {
-      if (st === 1) return germe(x) + racine(x, 5);
+      if (st === 1) return germeP(x) + racine(x, 5);
+      if (st < 4 && PLANT_PEINT.carotte(st, x)) return PLANT_PEINT.carotte(st, x);
       if (st === 2) return fanesPlumes(x, 6) + `<path d="M${x - .8} ${SOL} L${x} ${SOL + 6} L${x + .8} ${SOL}z" fill="#ffc08a"/>`;
       if (st === 3) return fanesPlumes(x, 10) + `<path d="M${x - 1.8} ${SOL} L${x} ${SOL + 11} L${x + 1.8} ${SOL}z" fill="#ffa14d"/>`;
       return '';
@@ -228,7 +254,13 @@ const PLANT = {
   },
   tomate(st) {
     const x = SPOTS.parcelle.cx;
-    if (st === 1) return germe(x) + racine(x, 6);
+    if (st === 1) return germeP(x) + racine(x, 6);
+    // peint : jeune plant, puis grand pied tuteuré (en fleurs au stade 3) ; les tomates mûres sont les récoltes posées dessus
+    if (PEINT.ok['tomate-pied']) return racine(x - 1, st === 2 ? 8 : 12) + racine(x + 1, st === 2 ? 7 : 11)
+      + (st === 2 ? PEINT.at('tomate-jeune', x, SOL + .5, 15)
+        // grand pied un peu élargi (les tomates des côtés pendent à ses branches) ; au stade 4, une tige vers chaque tomate
+        : `<image href="art/${st === 3 ? 'tomate-fleurs' : 'tomate-pied'}.webp" x="${x - 15}" y="${SOL + .6 - 41}" width="32" height="41" preserveAspectRatio="none"/>`
+          + (st === 4 ? [[49, 33], [75, 31]].map(([fx, fy]) => `<path d="M${fx} ${fy - 4} Q${(fx + x) / 2} ${fy - 7} ${x + (fx < x ? -3 : 4)} ${fy - 6}" stroke="#4f7d32" stroke-width=".7" fill="none" stroke-linecap="round"/>`).join('') : ''));
     const h = st === 2 ? 14 : 34, top = SOL - h;
     let s = racine(x - 1, st === 2 ? 8 : 12) + racine(x + 1, st === 2 ? 7 : 11);
     if (st >= 3) s += `<rect x="${x + 2.2}" y="${SOL - 38}" width="1.1" height="40" rx=".5" fill="${C.bois}"/>` +
@@ -246,7 +278,8 @@ const PLANT = {
   },
   fraise(st, xs) {
     return xs.map((x, i) => {
-      if (st === 1) return germe(x) + racine(x, 4);
+      if (st === 1) return germeP(x) + racine(x, 4);
+      if (PLANT_PEINT.fraise(st, x)) return PLANT_PEINT.fraise(st, x);
       const k = st === 2 ? .6 : 1;
       let s = racine(x, 6 * k + 2);
       [-35, 0, 35].forEach(a => {
@@ -261,7 +294,8 @@ const PLANT = {
   },
   salade(st, xs) {
     return xs.map(x => {
-      if (st === 1) return germe(x) + racine(x, 4);
+      if (st === 1) return germeP(x) + racine(x, 4);
+      if (st < 4 && PLANT_PEINT.salade(st, x)) return PLANT_PEINT.salade(st, x);
       if (st === 4) return '';   // mûre : c'est la récolte (ITEM) qui se montre
       const k = st === 2 ? .45 : .8;
       return racine(x, 4 + 5 * k) + LETTUCE(x, SOL, k);
@@ -308,9 +342,16 @@ const SLUG = { vb: [-7.5, -8, 15, 9], svg: () =>
    <path d="M3.6 -3.6 l1 -3 M5 -3.2 l2 -2.6" stroke="#8c6a2c" stroke-width=".45" stroke-linecap="round"/>
    <circle cx="4.6" cy="-6.6" r=".7" fill="#2b1a10"/><circle cx="7" cy="-5.8" r=".7" fill="#2b1a10"/>
    <path d="M4.2 -1.6 q.8 .6 1.4 0" stroke="#2b1a10" stroke-width=".3" fill="none"/>` };
+/* peints : [bas, hauteur] dans le repère de la récolte (collet / point d'accroche en (0,0)). Le bas = bas du vb pour une racine
+   (posée, elle touche la terre) ; pour un fruit, le bas à 4,6 (posé, il touche la terre : restOffset). */
+const ITEM_PEINT = { radis: [7, 19], carotte: [14, 22.6], tomate: [4.6, 12.3], fraise: [4.6, 13], salade: [5, 14] };
+for (const [v, [b, h]] of Object.entries(ITEM_PEINT)) { const vec = ITEM[v].svg; ITEM[v].svg = () => PEINT.at(v, 0, b, h) || vec(); }
+{ const vec = WEED.svg; WEED.svg = () => PEINT.at('herbe', 0, 5, 17) || vec(); }
+{ const vec = SLUG.svg; SLUG.svg = () => PEINT.ok.limace ? `<g transform="scale(-1 1)">${PEINT.at('limace', 0, 1, 9.8)}</g>` : vec(); }   // peinte tournée à gauche : retournée
 const itemSVG = v => { const I = ITEM[v]; return `<svg viewBox="${I.vb.join(' ')}" overflow="visible">${I.svg()}</svg>`; };
 
 /* ---------------- Icônes des légumes (viewBox 0 0 100 100) ---------------- */
+const VEG_ICON_PEINT = v => PEINT.box(v, 10, 6, 80, 88);
 const VEG_ICON = {
   radis:   () => `<g transform="translate(50 60) scale(5.2)">${ITEM.radis.svg()}</g>`,
   carotte: () => `<g transform="translate(50 40) scale(3.6) rotate(-20)">${ITEM.carotte.svg()}</g>`,
@@ -318,9 +359,25 @@ const VEG_ICON = {
   fraise:  () => `<g transform="translate(50 52) scale(7.6)">${ITEM.fraise.svg()}</g>`,
   salade:  () => `<g transform="translate(50 74) scale(6)">${LETTUCE(0, 0, 1.15)}</g>`,
 };
+for (const v of Object.keys(VEG_ICON)) { const vec = VEG_ICON[v]; VEG_ICON[v] = () => VEG_ICON_PEINT(v) || vec(); }
 const icon = (inner, vb = '0 0 100 100') => `<svg viewBox="${vb}" overflow="visible">${inner}</svg>`;
 
 /* ---------------- Les outils (viewBox 0 0 100 100) ---------------- */
+/* outils peints : l'image, plus ce qui change (légume du sachet, niveau d'eau, contenu du panier) dessiné par-dessus */
+const TOOL_PEINT = {
+  pelle: () => PEINT.box('pelle', 2, 2, 96, 96),
+  sachet: v => PEINT.ok.sachet && PEINT.box('sachet', 2, 2, 96, 96) + `<g transform="translate(27 22) scale(.46)">${VEG_ICON[v]()}</g>`
+    + [36, 46, 56, 66].map(x => `<ellipse cx="${x}" cy="82" rx="3.2" ry="2.2" fill="${VEGS[v].graine}" stroke="#8a6a3a" stroke-width=".6"/>`).join(''),
+  // l'eau se voit dans le corps (x 39–81, y 36–88 de l'image calée en 0 9,4 100 81,2)
+  arrosoir: niveau => PEINT.ok.arrosoir && PEINT.box('arrosoir', 0, 0, 100, 100)
+    + `<defs><clipPath id="corps-arrosoir"><rect x="40" y="37" width="40.5" height="51" rx="5"/></clipPath></defs>
+       <g clip-path="url(#corps-arrosoir)"><rect class="eau" x="40" y="${88 - 51 * niveau}" width="40.5" height="${51 * niveau}" fill="#4aa8ec" opacity=".6"/>
+       <rect x="40" y="${88 - 51 * niveau}" width="40.5" height="${niveau > .02 ? 2 : 0}" fill="#bfe6ff" opacity=".8"/></g>`,
+  // le panier : l'image, les récoltes dedans, puis l'avant de la corbeille redessiné par-dessus (elles sont dedans, pas devant)
+  panier: (contenu = []) => PEINT.ok.panier && PEINT.box('panier', 2, 2, 96, 96)
+    + contenu.slice(-6).map((v, i) => `<g transform="translate(${28 + (i % 3) * 22} ${52 - Math.floor(i / 3) * 7}) scale(2.1)">${ITEM[v].svg()}</g>`).join('')
+    + `<defs><clipPath id="avant-panier"><path d="M0 49 Q50 66 100 49 V100 H0Z"/></clipPath></defs><g clip-path="url(#avant-panier)">${PEINT.box('panier', 2, 2, 96, 96)}</g>`,
+};
 const TOOL = {
   pelle: () => icon(`
     <path d="M78 6 L48 58" stroke="${C.bois}" stroke-width="9" stroke-linecap="round"/>
@@ -351,8 +408,9 @@ const TOOL = {
     ${[30, 50, 70].map(x => `<path d="M${x} 48 v38" stroke="${C.bois2}" stroke-width="2" opacity=".5"/>`).join('')}`),
 };
 
+for (const k of Object.keys(TOOL_PEINT)) { const vec = TOOL[k]; TOOL[k] = (...a) => { const p = TOOL_PEINT[k](...a); return p ? icon(p) : vec(...a); }; }
 /* le nuage gris qui cache le soleil (viewBox 0 0 100 60) */
-const CLOUD = () => icon(`
+const CLOUD = () => PEINT.ok.nuage ? icon(PEINT.box('nuage', 0, 0, 100, 60), '0 0 100 60') : icon(`
   <g fill="#cfd8e3"><circle cx="30" cy="34" r="18"/><circle cx="52" cy="24" r="22"/><circle cx="74" cy="34" r="17"/><rect x="14" y="34" width="74" height="18" rx="9"/></g>
   <g fill="#e6edf5"><circle cx="46" cy="20" r="12"/><circle cx="28" cy="32" r="9"/></g>
   <circle cx="42" cy="38" r="2" fill="#7d8894"/><circle cx="58" cy="38" r="2" fill="#7d8894"/>
@@ -361,7 +419,7 @@ const CLOUD = () => icon(`
 /* ---------------- Petits effets ---------------- */
 const SEED = col => icon(`<ellipse cx="50" cy="50" rx="34" ry="24" fill="${col}"/><ellipse cx="40" cy="42" rx="10" ry="6" fill="#fff" opacity=".35"/>`);
 const DROP = () => icon(`<path d="M50 6 Q80 52 74 70 A26 26 0 0 1 26 70 Q20 52 50 6z" fill="#5ab8f0"/><ellipse cx="40" cy="64" rx="6" ry="9" fill="#fff" opacity=".5"/>`);
-const CLOD = () => icon(`<path d="M20 60 Q14 34 40 28 Q56 14 74 32 Q92 44 80 66 Q62 84 40 78 Q22 76 20 60z" fill="${C.meuble}"/><circle cx="44" cy="44" r="5" fill="${C.terre2}"/><circle cx="64" cy="58" r="4" fill="${C.terre2}"/>`);
+const CLOD = () => PEINT.ok.motte ? icon(PEINT.box('motte', 4, 4, 92, 92)) : icon(`<path d="M20 60 Q14 34 40 28 Q56 14 74 32 Q92 44 80 66 Q62 84 40 78 Q22 76 20 60z" fill="${C.meuble}"/><circle cx="44" cy="44" r="5" fill="${C.terre2}"/><circle cx="64" cy="58" r="4" fill="${C.terre2}"/>`);
 const STAR = (col = '#ffd23f') => icon(`<path d="M50 4 L62 38 L98 38 L69 59 L80 94 L50 73 L20 94 L31 59 L2 38 L38 38Z" fill="${col}"/>`);
 const HAND = () => icon(`
   <path d="M38 92 Q22 78 24 60 L26 44 Q28 38 34 40 L36 52 L36 16 Q36 8 44 8 Q52 8 52 16 L52 44 L54 36 Q60 30 66 36 L66 46 Q72 40 78 46 L78 56 Q84 52 88 58 L86 76 Q82 92 68 94z"

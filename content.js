@@ -54,14 +54,15 @@ const STEPS = ['creuse', 'seme', 'rebouche', 'arrose', 'imprevu', 'soleil', 'rec
 const IMPREVUS = ['desherbe', 'limace'];
 
 const SETTINGS = {
-  creuse: 2.2,        // distance à parcourir avec la pelle dans la parcelle (en largeurs de trou)
+  // Gestes tolérants (13/12/2026) : distances et seuils abaissés ; chaque essai manqué les abaisse encore (aid(), jusqu'à ÷2).
+  creuse: 1.3,        // distance à parcourir avec la pelle dans la parcelle (en largeurs de trou)
   coups: 3,           // nombre de pelletées (chacune fait voler une motte vers le tas)
-  rebouche: 2.4,      // distance de frottement pour reboucher (en largeurs de trou)
-  arrose: 2.2,        // secondes d'arrosage au-dessus de la parcelle
+  rebouche: 1.4,      // distance de frottement pour reboucher (en largeurs de trou)
+  arrose: 1.6,        // secondes d'arrosage au-dessus de la parcelle
   capacite: 1.35,     // un arrosoir plein = 1,35 × l'arrosage nécessaire
   remplir: 1.3,       // secondes pour remplir l'arrosoir au robinet
   pousse: 1.1,        // secondes par stade de pousse (4 stades)
-  arrache: 9,
-  limaceLoin: 16,     // distance (unités du jardin) à emporter la limace pour qu'elle reste loin         // distance (unités du jardin) à tirer pour arracher / décrocher
+  arrache: 6,         // distance (unités du jardin) à tirer pour arracher / décrocher
+  limaceLoin: 10,     // distance (unités du jardin) à emporter la limace pour qu'elle reste loin
   aide: 10,           // secondes sans rien avant que le bouton d'aide 👆 bouge (l'aide ne vient jamais seule)
 };

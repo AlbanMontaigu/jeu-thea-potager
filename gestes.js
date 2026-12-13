@@ -109,35 +109,52 @@ function toUnits(x, y) {
 }
 const U = () => scene.getScreenCTM().a;           // pixels par unité du jardin
 const sid = id => scene.getElementById ? scene.getElementById(id) : $('#' + id, scene);
-/* le doigt est-il au-dessus de la parcelle (x dans la planche, y entre haut des plantes et un peu sous le sol) */
-function overPlot(px, py, { top = 16, bottom = 8 } = {}) {
+/* le doigt est-il au-dessus de la parcelle (x dans la planche, y entre haut des plantes et un peu sous le sol).
+   Tolérant (13/12/2026) : un geste approximatif qui vise la parcelle compte. */
+function overPlot(px, py, { top = 22, bottom = 14, side = 8 } = {}) {
   const u = toUnits(px, py), P = SPOTS.parcelle;
-  return u.x > P.x - 3 && u.x < P.x + P.w + 3 && u.y > SOL - top && u.y < SOL + bottom;
+  return u.x > P.x - side && u.x < P.x + P.w + side && u.y > SOL - top && u.y < SOL + bottom;
 }
 
 /* ====== Prendre un outil de l'étagère ======
    Il se glisse ; lâché ailleurs, il revient à sa place sans punition. Une tape : onTap (mode facile = fait le geste,
-   sinon l'outil saute vers sa cible pour montrer où aller). onMove(d) pendant le glisser ; onDrop(d) au lâcher
-   (renvoie true s'il ne doit pas revenir à sa place). */
-function toolDrag(node, { onMove = () => {}, onDrop = () => false, onTap = () => {}, onPress = () => {} }) {
+   sinon l'outil saute vers sa cible pour montrer où aller). onStart(d) au début du glisser, onMove(d) pendant, onDrop(d) au lâcher
+   (renvoie true s'il ne doit pas revenir à sa place). L'outil prend le doigt sur toute sa case (.outil::before, qui le suit
+   quand il est posé ailleurs, ex. l'arrosoir sous le robinet), et le glisser démarre au moindre mouvement (4 px). */
+function toolDrag(node, { onMove = () => {}, onDrop = () => false, onTap = () => {}, onPress = () => {}, onStart = () => {} }) {
   const back = () => gsap.to(node, { x: 0, y: 0, scale: 1, rotation: 0, duration: .4, ease: 'back.out(1.6)' });
   const d = Draggable.create(node, {
-    type: 'x,y', zIndexBoost: true, minimumMovement: 8,
-    onPress() { onPress(this); gsap.to(node, { scale: 1.12, duration: .12 }); },
+    type: 'x,y', zIndexBoost: true, minimumMovement: 4,
+    onPress() { stopHop(node); onPress(this); gsap.to(node, { scale: 1.12, duration: .12 }); },
     onRelease() { if (!this.isDragging) gsap.to(node, { scale: 1, duration: .15 }); },
     onClick() { onTap(this); },
+    onDragStart() { onStart(this); },
     onDrag() { onMove(this); },
     onDragEnd() { if (!onDrop(this)) back(); },
   })[0];
   d.back = back;
   return d;
 }
-/* faire sauter un objet vers une cible puis revenir : « c'est là-bas » */
-function hop(node, to) {
-  const c = centerOf(node), dx = (to.x - c.x) * .35, dy = (to.y - c.y) * .35;
-  Scope.run(() => gsap.timeline()
-    .to(node, { x: `+=${dx}`, y: `+=${dy}`, duration: .25, ease: 'power2.out' })
-    .to(node, { x: `-=${dx}`, y: `-=${dy}`, duration: .35, ease: 'bounce.out' }));
+/* faire sauter un objet vers une cible puis revenir : « c'est là-bas ».
+   Toujours depuis sa pose de repos (base, en pixels de transform ; défaut : sa place) et jamais en relatif :
+   des tapes rapides, ou un appui qui coupe le saut, ne le laissent plus en l'air (bug « légumes en l'air », 13/12/2026). */
+function hop(node, to, base = { x: 0, y: 0 }) {
+  stopHop(node);
+  const cx = gsap.getProperty(node, 'x'), cy = gsap.getProperty(node, 'y'), c = centerOf(node);
+  const home = { x: c.x - cx + base.x, y: c.y - cy + base.y };   // centre de l'objet à sa pose de repos
+  const dx = (to.x - home.x) * .35, dy = (to.y - home.y) * .35;
+  node._hop = Scope.run(() => gsap.timeline()
+    .to(node, { x: base.x + dx, y: base.y + dy, rotation: 0, duration: .25, ease: 'power2.out' })
+    .to(node, { x: base.x, y: base.y, duration: .35, ease: 'bounce.out' }));
+}
+function stopHop(node) { if (node._hop) { node._hop.kill(); node._hop = null; } }
+/* petit sursaut sur place (« je suis accroché ») : repart de la pose de repos, quelle que soit l'animation coupée */
+function jig(node, base = { x: 0, y: 0 }) {
+  stopHop(node);
+  node._hop = Scope.run(() => gsap.timeline()
+    .set(node, { x: base.x, y: base.y, rotation: 0, scale: 1 })
+    .to(node, { y: base.y - vm(2), duration: .14, ease: 'power2.out' })
+    .to(node, { y: base.y, duration: .22, ease: 'bounce.out' }));
 }
 /* une main fantôme montre le geste : de from à to (aller-retour si rub) */
 function ghost(from, to, { rub = false } = {}) {

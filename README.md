@@ -27,6 +27,12 @@ Légumes : radis, carotte, tomate, fraise (version 1, 29/11/2026), **salade** (2
 
 Décor (29/11 au soir) : ciel en dégradé, collines et arbres au loin avec une maisonnette, barrières écartées du hérisson, fleurs, bac en bois autour de la parcelle, terre en couches (grain, radicelles de l'herbe, cailloux ombrés), soleil avec un halo, tonneau en bois galbé abaissé pour que le soleil ne le touche plus.
 
+**Décor peint** (13/12/2026) : fond peint au pinceau (Gemini, même style que le cherche-et-trouve), un pour le paysage et un pour la tablette en hauteur, calé sur la ligne de sol ; récoltes, outils, nuage, limace, pissenlit, plantes à chaque stade (pousse, fanes, jeune plant, pied de tomate tuteuré, fraisier en fleurs), tas de terre et tonneau en autocollants peints. Sous la terre, le légume qui grossit est l'autocollant coupé au niveau du sol. Le dessin SVG d'avant reste le repli si une image manque.
+
+**Gestes tolérants** (13/12/2026) : un geste à peu près juste réussit (pelle posée sur la parcelle, sachet lâché au-dessus du trou, terre frottée aux trois quarts, arrosoir lâché près du tonneau ou au-dessus de la parcelle, récolte tirée aux trois quarts puis lâchée vers le panier…) et chaque essai manqué rend le suivant plus facile ; après deux essais manqués, le bouton 👆 bouge (l'aide reste sur demande).
+
+**Bug « légumes en l'air »** (corrigé le 13/12/2026) : des tapes rapides sur une récolte posée, ou un appui pendant son rebond, la laissaient flotter (sauts relatifs coupés et cumulés). Désormais tout revient à une pose de repos (accrochée ou posée sur la terre), y compris après rotation ; contrôlé par `tools/sol-check.js`.
+
 Raccourcis de l'accueil : 🥕 `#v=carotte`, 🍅 `#v=tomate`, 🍓 `#v=fraise`.
 
 ## Prévu ensuite
@@ -43,4 +49,6 @@ Voir `CLAUDE.md` (où chercher quoi) et `docs/FRAMEWORK.md` (règles communes au
 
 `node tools/play-check.js` (voir `CLAUDE.md`). Au 29/11/2026 (soir) : 5 parties en gestes réels (les deux imprévus) + 2 en mode facile + mise en page 6 tailles × 5 légumes, avec la frise, les herbes et la limace : 1 733 contrôles, 0 défaut.
 
-Fluidité sur la tablette (Redmi Pad 2) : `node ../jeux-thea/tools/perf-check.js .` avec `tools/perf-scenario.js`. Au 11/12/2026 : VERDICT OK sur toutes les phases dans les deux orientations (repos 64 → 24 tuiles repeintes/s, semer 934 → 100).
+Au 13/12/2026 : `play-check.js` complet 1 756 contrôles, 0 défaut (dont `--tolerant` : 17 gestes approximatifs) ; `sol-check.js` (ancrage au sol, 7 formats × 5 légumes, rotations) 1 851 contrôles, 0 défaut.
+
+Fluidité sur la tablette (Redmi Pad 2) : `node ../jeux-thea/tools/perf-check.js .` avec `tools/perf-scenario.js`. Au 11/12/2026 : VERDICT OK sur toutes les phases dans les deux orientations (repos 64 → 24 tuiles repeintes/s, semer 934 → 100). Au 13/12/2026, avec le décor peint (div de fond à part, jamais repeinte) : toujours OK, GPU en baisse (repos 10,9 → 6 ms/s, semer 32,6 → 19,1, aide 29,5 → 20,4), tuiles/s ≤ 156 en jeu, 0,7 Mo d'images.
