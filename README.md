@@ -21,8 +21,6 @@ Une partie, un légume :
 
 Jamais de « faux » : un outil pas encore utile → le hérisson dit non de la tête, l'outil revient à sa place. Une tape sur un outil le fait sauter vers l'endroit où il sert. Aide seulement sur demande : bouton main 👆 dans la bande du haut (kit commun). Après 10 s sans rien, seul le bouton 👆 bouge ; une tape dessus fait sautiller ce qu'il faut prendre et une main montre le geste, jusqu'au prochain geste. Taper la terre sans outil : le hérisson réagit et le bouton 👆 bouge.
 
-**Mode facile** 🐣 (pour les parents, 2 tapes, gardé sur la tablette) : chaque tape fait le geste (la pelle creuse, le sachet verse, l'arrosoir plonge dans le tonneau puis arrose, le nuage part, la récolte saute dans le panier).
-
 Légumes : radis, carotte, tomate, fraise (version 1, 29/11/2026), **salade** (29/11 au soir : on la tire vers le haut comme le radis).
 
 Décor (29/11 au soir) : ciel en dégradé, collines et arbres au loin avec une maisonnette, barrières écartées du hérisson, fleurs, bac en bois autour de la parcelle, terre en couches (grain, radicelles de l'herbe, cailloux ombrés), soleil avec un halo, tonneau en bois galbé abaissé pour que le soleil ne le touche plus.

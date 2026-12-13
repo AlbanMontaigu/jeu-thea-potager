@@ -12,7 +12,6 @@ const SPOTS = {
   parcelle: { x: 42, w: 40, cx: 62 },                // la planche du potager
   trou:     { x: 50, w: 24, prof: 12 },              // le trou creusé à la pelle
   tonneau:  { x: 98, y: 28, w: 18, h: 22, bord: 30.2 }, // récupérateur d'eau ouvert (bord : avant du bord, l'arrosoir y plonge)
-  garage:   { x: 89, y: 50 },                        // où la limace va se poser en mode facile (à côté du tonneau)
   soleil:   { x: 106, y: 12, r: 7, rayons: 11, haut: .2 }, // placé par placeSun : centré, à 20 % du haut visible (rayons : rayon des rayons + marge)
   terre:    22,                                      // terre visible sous le sol (trou, racines, marge) : cadre()
   herbes:   [43, 57, 80],                            // mauvaises herbes (x au pied), espacées d'au moins 13 unités

@@ -16,10 +16,6 @@ const hitTest = (x, y, target, pad = 0) => {
   const r = target.getBoundingClientRect();
   return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
 };
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* navigation privée : tant pis */ } },
-};
 const fx = $('#fx'), itemsEl = $('#items'), scene = $('#scene');
 
 /* ====== Portée d'une manche (gsap.context, FRAMEWORK § 6.8) : tout s'arrête au changement de manche ====== */
@@ -84,20 +80,6 @@ function sound(n, every = 0) {
   try { if (!SND[n]) SND[n] = new Howl({ src: [`sounds/${n}.wav`], volume: .55 }); SND[n].play(); } catch (e) { /* sans son, tant pis */ }
 }
 
-/* ====== Mode facile (bouton 🐣 pour les parents, 2 tapes, gardé sur la tablette) ======
-   Une tape suffit alors pour faire avancer chaque geste ; sinon une tape montre seulement où aller. */
-const easyBtn = $('#easy-btn');
-const Mode = {
-  easy: store.get('thea-potager-facile') === '1',
-  set(v) { this.easy = !!v; store.set('thea-potager-facile', v ? '1' : '0'); easyBtn.classList.toggle('on', this.easy); },
-};
-let easyArmed = null;
-easyBtn.onclick = () => {
-  const disarm = () => { if (easyArmed) easyArmed.kill(); easyArmed = null; easyBtn.classList.remove('armed'); };
-  if (easyArmed) { disarm(); Mode.set(!Mode.easy); gsap.fromTo(easyBtn, { scale: .7 }, { scale: 1, duration: .3, ease: 'back.out(3)' }); return; }
-  easyBtn.classList.add('armed'); easyArmed = gsap.delayedCall(2, disarm);
-};
-
 /* ====== Repère du jardin (unités du viewBox) ↔ écran ====== */
 function svgPt(x, y) {
   const m = scene.getScreenCTM(), p = scene.createSVGPoint(); p.x = x; p.y = y;
@@ -117,8 +99,8 @@ function overPlot(px, py, { top = 22, bottom = 14, side = 8 } = {}) {
 }
 
 /* ====== Prendre un outil de l'étagère ======
-   Il se glisse ; lâché ailleurs, il revient à sa place sans punition. Une tape : onTap (mode facile = fait le geste,
-   sinon l'outil saute vers sa cible pour montrer où aller). onStart(d) au début du glisser, onMove(d) pendant, onDrop(d) au lâcher
+   Il se glisse ; lâché ailleurs, il revient à sa place sans punition. Une tape : onTap (l'outil saute vers sa cible
+   pour montrer où aller). onStart(d) au début du glisser, onMove(d) pendant, onDrop(d) au lâcher
    (renvoie true s'il ne doit pas revenir à sa place). L'outil prend le doigt sur toute sa case (.outil::before, qui le suit
    quand il est posé ailleurs, ex. l'arrosoir posé à côté du tonneau), et le glisser démarre au moindre mouvement (4 px).
    Une seule pose de repos (bug « outils en l'air », 13/12/2026) : sa case (x = y = 0), ou en main, ou en action (d.act :

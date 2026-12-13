@@ -1,7 +1,7 @@
 // Joue des parties complètes du potager au doigt simulé (souris Playwright) et contrôle la mise en page.
-// node tools/play-check.js [--only carotte,tomate] [--size 1280x800] [--layout] [--easy] [--aide] [--tolerant]   (| tail -20)
+// node tools/play-check.js [--only carotte,tomate] [--size 1280x800] [--layout] [--aide] [--tolerant]   (| tail -20)
 //   --tolerant : une partie en gestes approximatifs (posés, lâchés à peu près, tirés aux 3/4) qui doivent tous réussir.
-//   sans option : les 4 légumes en geste réel + 1 partie en mode facile + mise en page sur 6 tailles.
+//   sans option : les 4 légumes en geste réel + mise en page sur 6 tailles.
 //   --aide : bouton d'aide 👆 seul. --layout : mise en page seule. Dernière ligne : VERDICT: OK|FAIL
 const path = require('path'), fs = require('fs'), http = require('http');
 const { chromium } = require('playwright-core');
@@ -10,7 +10,7 @@ const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const ONLY = arg('--only', 'radis,carotte,tomate,fraise,salade').split(',');
 const SIZE = arg('--size', '1280x800').split('x').map(Number);
-const LAYOUT_ONLY = process.argv.includes('--layout'), EASY_ONLY = process.argv.includes('--easy'), TOL_ONLY = process.argv.includes('--tolerant');
+const LAYOUT_ONLY = process.argv.includes('--layout'), TOL_ONLY = process.argv.includes('--tolerant');
 const FILTERED = process.argv.includes('--only') || process.argv.includes('--size') || process.argv.includes('--aide') || TOL_ONLY;
 const SIZES = [[1280, 800], [768, 1024], [1024, 768], [800, 1280], [1920, 1080], [412, 915], [412, 780], [384, 780], [360, 740]];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wav': 'audio/wav', '.png': 'image/png', '.webp': 'image/webp' };
@@ -27,12 +27,11 @@ const srv = http.createServer((req, res) => {
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  async function open(hash, [w, h] = SIZE, easy = false) {
+  async function open(hash, [w, h] = SIZE) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(e => { localStorage.setItem('thea-potager-facile', e ? '1' : '0'); }, easy);
     await page.goto(url + '#' + hash);
     await page.waitForFunction(() => window.__potager);
     await page.evaluate(() => { gsap.globalTimeline.timeScale(4); });
@@ -52,7 +51,7 @@ const srv = http.createServer((req, res) => {
   /* ---------- une partie complète, en gestes réels ---------- */
   // l'imprévu de chaque partie testée : à tour de rôle (les deux sont joués)
   const impOf = v => ['desherbe', 'limace'][ONLY.indexOf(v) % 2];
-  async function imprevu(page, L, easy = false) {
+  async function imprevu(page, L) {
     const imp = await G(page, 'phase');
     t(['desherbe', 'limace'].includes(imp), `${L} un imprévu après l'arrosage (${imp})`);
     if (imp === 'desherbe') {
@@ -61,20 +60,17 @@ const srv = http.createServer((req, res) => {
       t(hs.length === 3, `${L} trois mauvaises herbes`);
       for (const h of hs) {
         const r = await h.boundingBox(), from = { x: r.x + r.width / 2, y: r.y + r.height * .45 };
-        if (easy) await page.mouse.click(from.x, from.y);
-        else await drag(page, from, { x: from.x, y: from.y - 160 }, { steps: 14 });
+        await drag(page, from, { x: from.x, y: from.y - 160 }, { steps: 14 });
         await wait(250);
       }
       t(await page.evaluate(() => __potager.weeds().every(w => w.out)), `${L} mauvaises herbes arrachées`);
     } else {
       await page.waitForSelector('.limace'); await wait(1000);
       const c = await ctr(page, '.limace');
-      if (!easy) {
-        // reposée sur la parcelle : elle y reste (pas fini)
-        await drag(page, c, { x: c.x + 20, y: c.y - 10 }, { steps: 5 }); await wait(500);
-        t(await G(page, 'phase') === 'limace', `${L} limace reposée sur la parcelle : elle revient`);
-        await drag(page, await ctr(page, '.limace'), await pt(page, 12, SOLY - 2), { steps: 14 });
-      } else await page.mouse.click(c.x, c.y);
+      // reposée sur la parcelle : elle y reste (pas fini)
+      await drag(page, c, { x: c.x + 20, y: c.y - 10 }, { steps: 5 }); await wait(500);
+      t(await G(page, 'phase') === 'limace', `${L} limace reposée sur la parcelle : elle revient`);
+      await drag(page, await ctr(page, '.limace'), await pt(page, 12, SOLY - 2), { steps: 14 });
       t(await until(page, () => __potager.slug().gone, 2000), `${L} limace déposée loin`);
     }
     t(await until(page, () => __potager.game.phase === 'soleil', 4000), `${L} imprévu réglé, au soleil`);
@@ -212,34 +208,6 @@ const srv = http.createServer((req, res) => {
     await ctx.close();
   }
 
-  /* ---------- mode facile : que des tapes ---------- */
-  async function playEasy(v, imp) {
-    const { ctx, page, errors } = await open('v=' + v + '&i=' + imp, SIZE, true);
-    const L = `[facile ${v} ${imp}]`;
-    const tap = async sel => { const c = await ctr(page, sel); await page.mouse.click(c.x, c.y); };
-    for (let k = 0; k < 6 && await G(page, 'phase') === 'creuse'; k++) { await tap('#pelle'); await wait(350); }
-    t(await until(page, () => __potager.game.phase === 'seme'), `${L} creusé en tapes`);
-    await tap('#sachet');
-    t(await until(page, () => __potager.game.phase === 'rebouche', 6000), `${L} semé en une tape`);
-    const p = await pt(page, 62, 50);
-    for (let k = 0; k < 5 && await G(page, 'phase') === 'rebouche'; k++) { await page.mouse.click(p.x, p.y); await wait(150); }
-    t(await until(page, () => __potager.game.phase === 'arrose'), `${L} rebouché en tapes`);
-    await tap('#arrosoir');
-    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling, 5000), `${L} arrosoir rempli en une tape`);
-    await tap('#arrosoir');
-    t(await until(page, () => __potager.game.phase !== 'arrose', 6000), `${L} arrosé en une tape`);
-    await imprevu(page, L, true);
-    await page.waitForSelector('.nuage'); await wait(500); await tap('.nuage');
-    t(await until(page, () => __potager.game.phase === 'recolte', 8000), `${L} nuage chassé en une tape`);
-    const n = await page.evaluate(() => __potager.game.items.length);
-    await wait(700);   // les récoltes finissent d'apparaître (elles grandissent depuis 0)
-    for (let i = 0; i < n; i++) { const it = (await page.$$('.recolte'))[i]; const r = await it.boundingBox(); await page.mouse.click(r.x + r.width / 2, r.y + r.height * .4); await wait(250); }
-    const fin = await until(page, () => __potager.game.round === 2, 9000);
-    t(fin, `${L} tout récolté en tapes, nouvelle partie ${fin ? '' : await page.evaluate(() => JSON.stringify({ p: __potager.game.phase, items: __potager.game.items.map(i => [i.out, i.done]), at: [...document.querySelectorAll('.recolte')].map(n => { const r = n.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height * .4); return e && (e.id || e.className.baseVal || e.className); }) }))}`);
-    t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
-    await ctx.close();
-  }
-
   /* ---------- mise en page : rien sur rien, grandes cibles, tout dans l'écran ---------- */
   async function layout([w, h], v) {
     const { ctx, page, errors } = await open(`v=${v}&s=recolte`, [w, h]);
@@ -253,7 +221,7 @@ const srv = http.createServer((req, res) => {
       return { vmin, W: innerWidth, H: innerHeight,
         jardin: R(q('#jardin')), etagere: R(q('#etagere')), bar: R(q('.bar')), cases: [...document.querySelectorAll('.case')].map(R),
         herisson: R(q('#herisson')), bulle: R(q('#bulle')), tonneau: R(q('#tonneau')), plante: R(q('#plante')), items,
-        tools: [...document.querySelectorAll('.outil, .panier')].map(R), kit: [...document.querySelectorAll('.bar .tk-btn, .bar .easy-btn')].map(R) };
+        tools: [...document.querySelectorAll('.outil, .panier')].map(R), kit: [...document.querySelectorAll('.bar .tk-btn')].map(R) };
     });
     const hit = (a, b, pad = 0) => a.l < b.r - pad && b.l < a.r - pad && a.t < b.b - pad && b.t < a.b - pad;
     const inside = (a, b, pad = 1) => a.l >= b.l - pad && a.r <= b.r + pad && a.t >= b.t - pad && a.b <= b.b + pad;
@@ -325,10 +293,9 @@ const srv = http.createServer((req, res) => {
       await ctx.close(); }
   }
 
-  if (process.argv.includes('--aide') || !FILTERED && !LAYOUT_ONLY && !EASY_ONLY) await aideCheck();
-  if (TOL_ONLY || !FILTERED && !LAYOUT_ONLY && !EASY_ONLY) await playTolerant();
-  if (!LAYOUT_ONLY && !EASY_ONLY && !TOL_ONLY && !process.argv.includes('--aide')) for (const v of ONLY) await play(v);
-  if (!LAYOUT_ONLY && (EASY_ONLY || !FILTERED)) { await playEasy(ONLY[0], 'desherbe'); await playEasy(ONLY[1] || ONLY[0], 'limace'); }
+  if (process.argv.includes('--aide') || !FILTERED && !LAYOUT_ONLY) await aideCheck();
+  if (TOL_ONLY || !FILTERED && !LAYOUT_ONLY) await playTolerant();
+  if (!LAYOUT_ONLY && !TOL_ONLY && !process.argv.includes('--aide')) for (const v of ONLY) await play(v);
   if (LAYOUT_ONLY || !FILTERED) for (const s of SIZES) for (const v of ['tomate', 'carotte', 'fraise', 'radis', 'salade']) await layout(s, v);
   await browser.close(); srv.close();
   console.log(`${checks} contrôles, ${bad} en défaut`);

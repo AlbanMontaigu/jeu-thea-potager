@@ -13,11 +13,6 @@ body { display: grid; grid-template-rows: 12vmin 1fr; background: #e9f6dc;
   background: rgba(255, 255, 255, .6); box-shadow: 0 .4vmin 0 rgba(0, 0, 0, .05); }
 .bar .kit { display: flex; align-items: center; gap: 2vmin; }
 .bar .tk-build { position: absolute; left: 50%; bottom: .3vmin; transform: translateX(-50%); margin: 0; }
-/* mode facile (pour les parents, 2 tapes) : discret tant qu'il est éteint */
-.easy-btn { width: 8vmin; height: 8vmin; border: none; border-radius: 50%; background: rgba(255, 255, 255, .7); font-size: 4.4vmin; line-height: 1;
-  box-shadow: 0 .5vmin 0 rgba(0, 0, 0, .12); opacity: .45; filter: grayscale(1); cursor: pointer; padding: 0; margin-left: 2vmin; }
-.easy-btn.armed { opacity: .8; filter: none; }
-.easy-btn.on { opacity: 1; filter: none; box-shadow: 0 0 0 .5vmin #6ad35a, 0 .5vmin 0 rgba(0, 0, 0, .12); }
 
 /* ---------- Le potager ----------
    dans tous les formats : le jardin, puis l'étagère à outils collée au bas de l'écran, là où tombent les doigts

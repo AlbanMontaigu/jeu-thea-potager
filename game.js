@@ -242,9 +242,7 @@ const pelleDrag = toolDrag(pelleEl, {
   allowed: () => game.phase === 'creuse',
   onRefuse: () => non(pelleEl),
   onTap() {
-    if (game.phase !== 'creuse') return;
-    if (!Mode.easy) return hop(pelleEl, svgPt(SPOTS.parcelle.cx, SOL));
-    digBy(1 / SETTINGS.coups + .001);
+    if (game.phase === 'creuse') hop(pelleEl, svgPt(SPOTS.parcelle.cx, SOL));
   },
 });
 
@@ -293,14 +291,7 @@ const sachetDrag = toolDrag(sachetEl, {
   allowed: () => game.phase === 'seme',
   onRefuse: () => non(sachetEl),
   onTap() {
-    if (game.phase !== 'seme') return;
-    if (!Mode.easy) return hop(sachetEl, svgPt(SPOTS.parcelle.cx, SOL));
-    // mode facile : le sachet va verser tout seul au-dessus du trou
-    const c = centerOf(sachetEl), t = svgPt(SPOTS.parcelle.cx, SOL - 14);
-    sachetDrag.act(gsap.timeline()
-      .to(sachetEl, { x: t.x - c.x, y: t.y - c.y, rotation: 150, duration: .5 })
-      .call(Scope.bind(() => { for (let k = game.seeds; k < V().grains; k++) later(k * .15, pourTick); }))
-      .to(sachetEl, { x: 0, y: 0, rotation: 0, duration: .5, delay: V().grains * .15 + .2 }));
+    if (game.phase === 'seme') hop(sachetEl, svgPt(SPOTS.parcelle.cx, SOL));
   },
 });
 
@@ -341,7 +332,7 @@ Draggable.create(rubProxy, {
     else essai();
   },
   onClick() {
-    if (game.phase === 'rebouche') fillBy(Mode.easy ? .34 : .08, { x: this.pointerX, y: this.pointerY });
+    if (game.phase === 'rebouche') fillBy(.08, { x: this.pointerX, y: this.pointerY });
     else if (game.phase === 'creuse' || game.phase === 'seme') { pop(bulle); aide.nudge(); }   // taper la terre sans outil : le guide réagit, le bouton 👆 bouge
   },
 });
@@ -451,11 +442,7 @@ const canDrag = toolDrag(arrosoirEl, {
   onTap() {
     if (game.filling) return;
     const T = SPOTS.tonneau;
-    if (!Mode.easy) return hop(arrosoirEl, game.water < .2 ? svgPt(T.x + T.w / 2, T.bord - 4) : svgPt(SPOTS.parcelle.cx, SOL - 12));
-    if (game.water < .2) return dunk();
-    if (game.phase !== 'arrose') return non(arrosoirEl);
-    const c = centerOf(arrosoirEl), t = svgPt(SPOTS.parcelle.cx + 8, SOL - 14);
-    canDrag.act(gsap.timeline().to(arrosoirEl, { x: `+=${t.x - c.x}`, y: `+=${t.y - c.y}`, scale: 1, duration: .5, onComplete: Scope.bind(startWater) }));
+    hop(arrosoirEl, game.water < .2 ? svgPt(T.x + T.w / 2, T.bord - 4) : svgPt(SPOTS.parcelle.cx, SOL - 12));
   },
 });
 
@@ -486,7 +473,7 @@ function weedsIn() {
         if (upPull(this) > SETTINGS.arrache * U() * .6 / aid()) return pullWeed(w);
         essai(); gsap.to(w.node, { x: 0, y: 0, rotation: 0, scale: 1, duration: .5, ease: 'elastic.out(1, .5)' });
       },
-      onClick() { if (Mode.easy) return pullWeed(w); jig(w.node); },
+      onClick() { jig(w.node); },
     })[0];
     return w;
   });
@@ -548,7 +535,6 @@ function slugIn() {
     },
     onClick() {
       gsap.set(node, { scale: 1 });
-      if (Mode.easy) return leave(SPOTS.garage.x);
       hop(node, svgPt(L.from - 16, SOL - 3));
     },
   })[0];
@@ -583,7 +569,7 @@ function cloudIn() {
       if (Math.abs(this.x) > 2.5 * U()) return go(this.x >= 0 ? 1 : -1);   // aidé : poussé un peu d'un côté → il s'en va
       essai(); gsap.to(cloud, { x: 0, y: 0, duration: .6, ease: 'elastic.out(1, .6)' });
     },
-    onClick() { if (Mode.easy) go(1); else gsap.fromTo(cloud, { x: 0 }, { keyframes: { x: [0, vm(4), 0] }, duration: .5 }); },
+    onClick() { gsap.fromTo(cloud, { x: 0 }, { keyframes: { x: [0, vm(4), 0] }, duration: .5 }); },
   })[0];
   Scope.run(() => () => d.kill());
 }
@@ -693,7 +679,6 @@ function makePull(it) {
       essai(); settle(it);      // lâché ailleurs : il se pose sur la terre, à sa place
     },
     onClick() {
-      if (Mode.easy) { if (!it.out) detach(it); return toBasket(it); }
       if (!it.out) jig(it.node);
       else { const h = homeOf(it); hop(it.node, centerOf(panierEl), h); }
     },
@@ -804,7 +789,7 @@ function peindreScene() {
 const hash = new URLSearchParams(location.hash.slice(1));
 game.forced = hash.get('v'); game.forcedImprevu = hash.get('i');
 try { localStorage.removeItem('potager.cabane') } catch (e) {}   // ancienne cabane des récoltes (retirée le 13/12/2026)
-Mode.set(Mode.easy);
+try { localStorage.removeItem('thea-potager-facile'); } catch (e) {}   // ancien mode facile 🐣 (retiré le 13/12/2026)
 if (window.TheaKit) { TheaKit.dock($('.bar .kit')); if (TheaKit.buildIn) TheaKit.buildIn($('.bar')); }
 // la première partie attend les images peintes (décodées, 2,5 s au plus) : rien ne change de dessin en cours de route
 PEINT.ready.then(() => {
