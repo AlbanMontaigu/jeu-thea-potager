@@ -4,7 +4,10 @@
 // node tools/soleil-check.js [--size 412x915] [--rounds 3]   (| tail -20) — dernière ligne : VERDICT: OK|FAIL
 //   à chaque étape (creuse → fête), 3 parties de suite en vraie pousse (nuage glissé), plusieurs formats, et après rotation :
 //   rayons affichés (display, visibility, opacité cumulée), à leur taille, centrés sur le disque, entièrement dans le jardin ;
-//   centre du soleil dans le tiers haut du jardin ; ni hérisson ni plante dessus (le nuage, lui, le cache à l'étape soleil).
+//   « un poil moins haut et au centre » (Alban, 13/12/2026) : centre du soleil à 20 % (15–25 %) de la hauteur du jardin et au
+//   milieu de sa largeur (± 2 unités) ; seule exception, la tomate tuteurée quand le ciel est trop bas (paysage) : juste à droite
+//   de la parcelle, centre ≤ 25 %. Rien dessus : hérisson, bulle, plante, récoltes (dont tomate stade 4), tonneau ;
+//   le nuage au repos (qui cache le soleil) ne touche ni plante, ni récolte, ni bulle, ni hérisson et reste dans le jardin.
 const path = require('path'), fs = require('fs'), http = require('http');
 const { chromium } = require('playwright-core');
 const ROOT = path.resolve(__dirname, '..');
@@ -15,7 +18,7 @@ const SIZES = process.argv.includes('--size') ? [arg('--size').split('x').map(Nu
 const ROUNDS = +arg('--rounds', 3);
 const VEGS = ['tomate', 'carotte', 'fraise', 'radis', 'salade'];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wav': 'audio/wav', '.png': 'image/png', '.webp': 'image/webp' };
-let bad = 0, checks = 0;
+let bad = 0, checks = 0; const pos = {};
 const t = (ok, msg) => { checks++; if (!ok) { bad++; console.log('FAIL ' + msg); } else if (process.env.VERBOSE) console.log('ok   ' + msg); };
 
 const srv = http.createServer((req, res) => {
@@ -44,12 +47,21 @@ const srv = http.createServer((req, res) => {
     const cx = d.left + d.width / 2, cy = d.top + d.height / 2;
     const inter = n => { if (!n) return 0; const b = n.getBoundingClientRect(); if (!b.width) return 0;
       return Math.max(0, Math.min(b.right, r.right) - Math.max(b.left, r.left)) * Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top)); };
-    const plante = [...document.querySelectorAll('#plante image, #plante path')].reduce((a, n) => a + inter(n), 0);
+    const sum = sel => [...document.querySelectorAll(sel)].reduce((a, n) => a + inter(n), 0);
+    // récoltes de la partie en cours (une partie forcée par le test laisse celles de la précédente dans #items)
+    const plante = sum('#plante image, #plante path') + __potager.game.items.reduce((a, it) => a + inter(it.node), 0);
+    const autres = inter(document.querySelector('#bulle')) + inter(document.querySelector('#tonneau'));
+    const nu = document.querySelector('.nuage'); let nuage = null;
+    if (nu && __potager.game.phase === 'soleil') { const b = nu.getBoundingClientRect();
+      const hit = sel => [...document.querySelectorAll(sel)].some(n => { const c = n.getBoundingClientRect(); return c.width && c.right > b.left + 2 && c.left < b.right - 2 && c.bottom > b.top + 2 && c.top < b.bottom - 2; });
+      nuage = { touche: hit('#plante image, #plante path, #bulle, #herisson'), dans: b.left >= j.left && b.right <= j.right && b.top >= j.top }; }
+    const P = SPOTS.parcelle;
     return {
       phase: __potager.game.phase, shown, op, lines: R.querySelectorAll('line').length,
       size: r.width / u, off: Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy) / u,
       dans: r.left >= j.left - 1 && r.right <= j.right + 1 && r.top >= j.top - 1 && r.bottom <= j.bottom + 1,
-      tiers: (cy - j.top) / j.height,
+      tiers: (cy - j.top) / j.height, centre: (cx - (j.left + j.width / 2)) / u, aDroite: toUnits(r.left, 0).x >= P.x + P.w - .5,
+      haute: __potager.game.veg === 'tomate', nuage, autres: autres / (r.width * r.height),
       herisson: inter(document.querySelector('#herisson')) / (r.width * r.height), plante: plante / (r.width * r.height),
     };
   });
@@ -60,8 +72,12 @@ const srv = http.createServer((req, res) => {
     t(m.size > 19 && m.size < 23, `${L} rayons à leur taille (${m.size.toFixed(1)} unités)`);
     t(m.off < .8, `${L} rayons centrés sur le soleil (écart ${m.off.toFixed(1)} unités)`);
     t(m.dans, `${L} rayons entièrement dans le jardin`);
-    t(m.tiers < 1 / 3, `${L} soleil dans le tiers haut du jardin (${(m.tiers * 100).toFixed(0)} %)`);
-    t(m.herisson < .02 && m.plante < .02, `${L} rien sur le soleil (hérisson ${m.herisson.toFixed(2)}, plante ${m.plante.toFixed(2)})`);
+    const centre = Math.abs(m.centre) < 2, pct = (m.tiers * 100).toFixed(0);
+    t(centre || (m.haute && m.aDroite), `${L} soleil au centre (écart ${m.centre.toFixed(1)} unités)`);
+    t(m.tiers <= .25 && (m.tiers >= .15 || !centre), `${L} soleil un poil sous le haut (${pct} %, cible 15–25 %)`);
+    t(m.herisson < .02 && m.plante < .02 && m.autres < .02, `${L} rien sur le soleil (hérisson ${m.herisson.toFixed(2)}, plante et récoltes ${m.plante.toFixed(2)}, bulle et tonneau ${m.autres.toFixed(2)})`);
+    if (m.nuage) t(!m.nuage.touche && m.nuage.dans, `${L} nuage au repos dans le jardin, sur rien d'autre que le soleil`);
+    pos[L.split(' ')[0] + (centre ? '' : ' décalé')] = pct + ' %';
   };
 
   for (const size of SIZES) {
@@ -103,6 +119,7 @@ const srv = http.createServer((req, res) => {
     await ctx.close();
   }
   await browser.close(); srv.close();
+  console.log('position (centre, % de la hauteur du jardin) : ' + JSON.stringify(pos));
   console.log(`${checks} contrôles, ${bad} en échec`);
   console.log('VERDICT: ' + (bad ? 'FAIL' : 'OK'));
 });

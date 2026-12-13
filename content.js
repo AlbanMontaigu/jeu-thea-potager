@@ -13,7 +13,7 @@ const SPOTS = {
   trou:     { x: 50, w: 24, prof: 12 },              // le trou creusé à la pelle
   tonneau:  { x: 98, y: 28, w: 18, h: 22, bord: 30.2 }, // récupérateur d'eau ouvert (bord : avant du bord, l'arrosoir y plonge)
   garage:   { x: 89, y: 50 },                        // où l'arrosoir plein se pose, à côté du tonneau (bas-milieu)
-  soleil:   { x: 106, y: 12, r: 7 },
+  soleil:   { x: 106, y: 12, r: 7, rayons: 11, haut: .2 }, // placé par placeSun : centré, à 20 % du haut visible (rayons : rayon des rayons + marge)
   chemin:   { x: 22, y: 87, w: 76, h: 11 },          // la frise des étapes, plantée dans la terre en bas du jardin
   herbes:   [43, 57, 80],                            // mauvaises herbes (x au pied), espacées d'au moins 13 unités
   limace:   { from: 24, to: 52 },                    // la limace arrive de la gauche vers la parcelle
@@ -33,7 +33,7 @@ const VEGS = {
     items: [{ x: 49, y: SOL }, { x: 62, y: SOL }, { x: 75, y: SOL }],
   },
   tomate: {
-    kind: 'fruit', graine: '#e9d38a', grains: 4, couleur: '#e8382f',
+    kind: 'fruit', graine: '#e9d38a', grains: 4, couleur: '#e8382f', cime: 9.5,   // haute (tuteur) : sommet au stade 4 (sinon 36)
     items: [{ x: 49, y: 33 }, { x: 62, y: 21 }, { x: 75, y: 31 }],
   },
   fraise: {

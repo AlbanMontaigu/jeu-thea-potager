@@ -76,14 +76,19 @@ function cadre() {
   scene.setAttribute('viewBox', `0 ${y.toFixed(2)} 120 100`);
   placeSun();
 }
-/* Le soleil reste haut dans le ciel, quel que soit l'écran (Alban, 13/12/2026) : en portrait le ciel visible monte bien
-   au-dessus du viewBox, un soleil fixe à y = 12 tombait sur l'horizon. On le cale sur le haut visible du jardin (marge = son
-   halo), à droite (sans dépasser le bord). Le nuage et l'aide lisent sunAt. */
+/* Le soleil : haut dans le ciel, au centre (Alban, 13/12/2026 : « un poil moins haut et au centre »). Centré dans la largeur
+   visible, son centre à 20 % de la hauteur visible (au moins son halo sous le haut). Si ses rayons touchaient la plante au
+   stade 4 (tomate tuteurée en paysage : le ciel n'a que 50 unités), il se décale juste à droite de la parcelle, un peu plus
+   haut pour ne pas toucher le tonneau. Fixé par partie (game.veg) : il ne bouge pas pendant la pousse. Le nuage et l'aide
+   lisent sunAt. */
 const sunAt = { x: SPOTS.soleil.x, y: SPOTS.soleil.y };
 function placeSun() {
   const r = jardinEl.getBoundingClientRect(); if (!r.width || !r.height) return;
-  const tl = toUnits(r.left, r.top), br = toUnits(r.right, r.bottom);
-  sunAt.y = +(tl.y + 13).toFixed(2); sunAt.x = +Math.min(SPOTS.soleil.x, br.x - 14).toFixed(2);
+  const tl = toUnits(r.left, r.top), br = toUnits(r.right, r.bottom), R = SPOTS.soleil.rayons;
+  const cime = (VEGS[game.veg] || {}).cime ?? 36, P = SPOTS.parcelle;
+  let x = (tl.x + br.x) / 2, y = tl.y + Math.max((br.y - tl.y) * SPOTS.soleil.haut, R + 1);
+  if (y + R > cime - 1 && x + R > P.x && x - R < P.x + P.w) { x = Math.min(P.x + P.w + R, br.x - R - 1); y = Math.min(y, tl.y + R + 6); }
+  sunAt.x = +x.toFixed(2); sunAt.y = +y.toFixed(2);
   soleil.setAttribute('transform', `translate(${sunAt.x} ${sunAt.y})`);
 }
 function drawChemin() {
@@ -746,7 +751,7 @@ function startRound() {
   stopPour(); stopWater();
   if (cloud) { cloud.remove(); cloud = null; }
   game.round++;
-  game.veg = chooseVeg(); game.lastVeg = game.veg;
+  game.veg = chooseVeg(); game.lastVeg = game.veg; placeSun();
   const fi = game.forcedImprevu; game.forcedImprevu = null;
   game.imprevu = IMPREVUS.includes(fi) ? fi : IMPREVUS[game.nImprevu++ % IMPREVUS.length];
   game.steps = stepsFor(game.imprevu);
