@@ -12,7 +12,6 @@ body { display: grid; grid-template-rows: 12vmin 1fr; background: #e9f6dc;
 .bar { position: relative; display: flex; align-items: center; gap: 2vmin; padding: 1.2vmin 2.5vmin; --tk-size: 9vmin;
   background: rgba(255, 255, 255, .6); box-shadow: 0 .4vmin 0 rgba(0, 0, 0, .05); }
 .bar .kit { display: flex; align-items: center; gap: 2vmin; }
-.bar .tk-build { position: absolute; left: 50%; bottom: .3vmin; transform: translateX(-50%); margin: 0; }
 
 /* ---------- Le potager ----------
    dans tous les formats : le jardin, puis l'étagère à outils collée au bas de l'écran, là où tombent les doigts

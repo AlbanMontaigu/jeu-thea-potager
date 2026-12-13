@@ -790,7 +790,7 @@ const hash = new URLSearchParams(location.hash.slice(1));
 game.forced = hash.get('v'); game.forcedImprevu = hash.get('i');
 try { localStorage.removeItem('potager.cabane') } catch (e) {}   // ancienne cabane des récoltes (retirée le 13/12/2026)
 try { localStorage.removeItem('thea-potager-facile'); } catch (e) {}   // ancien mode facile 🐣 (retiré le 13/12/2026)
-if (window.TheaKit) { TheaKit.dock($('.bar .kit')); if (TheaKit.buildIn) TheaKit.buildIn($('.bar')); }
+if (window.TheaKit) TheaKit.dock($('.bar .kit'));
 // la première partie attend les images peintes (décodées, 2,5 s au plus) : rien ne change de dessin en cours de route
 PEINT.ready.then(() => {
   cadre();
