@@ -4,7 +4,7 @@ Jeu pour Théa (3 ans), sur tablette, sans texte ni voix : https://potager.monta
 
 ## Le jeu
 
-Le jardin est vu de côté, **le sol en coupe** : on voit les graines dans la terre, les racines qui descendent, la carotte qui grossit. À gauche, le **hérisson jardinier** montre dans sa bulle le légume à faire pousser, puis l'étape suivante. À droite, le **tonneau** d'eau de pluie, ouvert. L'étagère à outils (à droite en paysage, en bas en portrait) : pelle, sachet de graines, arrosoir, panier.
+Le jardin est vu de côté, **le sol en coupe** : on voit les graines dans la terre, les racines qui descendent, la carotte qui grossit. À gauche, le **hérisson jardinier** montre dans sa bulle le légume à faire pousser, puis l'étape suivante. À droite, le **tonneau** d'eau de pluie, ouvert. L'étagère à outils, **toujours en bas de l'écran** dans tous les formats (Alban, 13/12/2026 : là où tombent les doigts) : pelle, sachet de graines, arrosoir, panier, sur une rangée, cases espacées.
 
 Une partie, un légume :
 
@@ -17,9 +17,9 @@ Une partie, un légume :
 7. **Récolter** : radis et carottes se **tirent vers le haut** (ils résistent, puis sortent d'un coup) ; tomates et fraises se **décrochent** en tirant. Puis les glisser dans le panier. Lâché ailleurs : il se pose sur la terre et attend.
 8. **Fête** : confettis, le hérisson croque, le panier se vide. Partie suivante avec un autre légume.
 
-**Objectifs visibles** (29/11/2026) : en bas du jardin, une **frise** en bois montre toutes les étapes de la partie (cochées en vert quand c'est fait, celle en cours en grand avec un anneau doré, les suivantes pâles) ; une tape sur la pastille en cours fait montrer le geste par la main. Un **anneau en pointillés** qui tourne entoure l'endroit où agir : la parcelle (creuser, semer, reboucher, arroser), le haut du tonneau (arrosoir vide). En portrait, la frise se pose en grand juste sous le trou et les racines ; un jardin haut (téléphone) est recadré : sous le sol on ne voit que le trou, les racines et la frise, le reste va au ciel (`cadre()`, 13/12/2026).
+**Objectifs visibles** : la bulle du hérisson montre l'étape en cours (la frise de toutes les étapes est retirée le 13/12/2026 : inutile, Alban). Un **anneau en pointillés** qui tourne entoure l'endroit où agir : la parcelle (creuser, semer, reboucher, arroser), le haut du tonneau (arrosoir vide). Sous le sol on ne voit que la terre utile (trou, racines : `SPOTS.terre`) ; un jardin large est calé sur cette hauteur, un jardin haut (téléphone) donne le reste au ciel (`cadre()`, 13/12/2026).
 
-Jamais de « faux » : un outil pas encore utile → le hérisson dit non de la tête, l'outil revient à sa place. Une tape sur un outil le fait sauter vers l'endroit où il sert. Aide seulement sur demande : bouton main 👆 dans la bande du haut (kit commun), ou une tape sur la pastille en cours de la frise. Après 10 s sans rien, seul le bouton 👆 bouge ; une tape dessus fait sautiller ce qu'il faut prendre et une main montre le geste, jusqu'au prochain geste. Taper la terre sans outil : le hérisson réagit et le bouton 👆 bouge.
+Jamais de « faux » : un outil pas encore utile → le hérisson dit non de la tête, l'outil revient à sa place. Une tape sur un outil le fait sauter vers l'endroit où il sert. Aide seulement sur demande : bouton main 👆 dans la bande du haut (kit commun). Après 10 s sans rien, seul le bouton 👆 bouge ; une tape dessus fait sautiller ce qu'il faut prendre et une main montre le geste, jusqu'au prochain geste. Taper la terre sans outil : le hérisson réagit et le bouton 👆 bouge.
 
 **Mode facile** 🐣 (pour les parents, 2 tapes, gardé sur la tablette) : chaque tape fait le geste (la pelle creuse, le sachet verse, l'arrosoir plonge dans le tonneau puis arrose, le nuage part, la récolte saute dans le panier).
 
@@ -53,7 +53,7 @@ Voir `CLAUDE.md` (où chercher quoi) et `docs/FRAMEWORK.md` (règles communes au
 
 ## Tests
 
-`node tools/play-check.js` (voir `CLAUDE.md`). Au 29/11/2026 (soir) : 5 parties en gestes réels (les deux imprévus) + 2 en mode facile + mise en page 6 tailles × 5 légumes, avec la frise, les herbes et la limace : 1 733 contrôles, 0 défaut.
+`node tools/play-check.js` (voir `CLAUDE.md`). Au 29/11/2026 (soir) : 5 parties en gestes réels (les deux imprévus) + 2 en mode facile + mise en page 6 tailles × 5 légumes, avec les herbes et la limace : 1 733 contrôles, 0 défaut.
 
 **Soleil sans rayons, et trop bas** (corrigé le 13/12/2026, vu par Alban sur téléphone portrait) : pendant la pousse, les rayons tournaient avec `svgOrigin: "106 12"`, compris dans le repère du groupe `#soleil` déjà translaté en (106, 12) : ils tournaient autour d'un point à 100 unités et partaient hors de l'écran, jusqu'à la pousse de la partie suivante (récolte, fête et toute la partie d'après sans rayons). Ils tournent maintenant sur eux-mêmes (`svgOrigin: '0 0'`) et sont remis à zéro à chaque partie. Et le soleil était fixé à y = 12 du viewBox : en portrait, avec beaucoup de ciel au-dessus, il tombait près de l'horizon ; `placeSun()` le cale sur le haut visible du jardin. Contrôlé par `tools/soleil-check.js` (échoue sur l'ancien code : rayons décentrés et hors du jardin, soleil à 47 % de la hauteur).
 

@@ -1,7 +1,7 @@
 // Outils toujours à leur place (bug « outils en l'air », 13/12/2026 : pelle et sachet restés au-dessus de la parcelle).
 // Au doigt (événements tactiles CDP, plusieurs doigts) : gestes tolérants puis partie suivante, gestes coupés (touchcancel),
 // deuxième doigt, tapes rapides, lâcher pendant l'animation, barre d'adresse (hauteur qui change) pendant le geste, rotation.
-// Au repos, chaque outil est dans sa case (l'arrosoir plein peut être posé à côté du tonneau), jamais deux outils l'un sur
+// Au repos, chaque outil est dans sa case de l'étagère du bas (l'arrosoir rempli y revient aussi), jamais deux outils l'un sur
 // l'autre ; un outil hors de son étape ne bouge pas quand on le tire.
 // node tools/outils-check.js [--size 412x915] [--rounds 3]   (| tail -20)   Dernière ligne : VERDICT: OK|FAIL
 const path = require('path'), fs = require('fs'), http = require('http');
@@ -51,7 +51,7 @@ const srv = http.createServer((req, res) => {
     const tap = async p => { await touch('touchStart', [p]); await touch('touchEnd', []); };
     const P = await pt(62, 47);   // au-dessus de la parcelle (lâcher tolérant)
 
-    // l'état au repos : chaque outil dans sa case (ou l'arrosoir posé plein à côté du tonneau), rien l'un sur l'autre
+    // l'état au repos : chaque outil dans sa case (l'arrosoir aussi, même plein), rien l'un sur l'autre
     async function atRest(L) {
       await wait(1100);
       const s = await page.evaluate(() => {
@@ -60,13 +60,12 @@ const srv = http.createServer((req, res) => {
           return { id, x: gsap.getProperty(n, 'x'), y: gsap.getProperty(n, 'y'), rot: gsap.getProperty(n, 'rotation'), sc: gsap.getProperty(n, 'scale'),
             r: { l: r.left, t: r.top, r: r.right, b: r.bottom }, inCase: r.left >= c.left - 2 && r.right <= c.right + 2 && r.top >= c.top - 2 && r.bottom <= c.bottom + 2 };
         });
-        const g = __potager.game, pk = parkPose(), a = document.getElementById('arrosoir');
-        const parkedOk = g.parked && Math.abs(gsap.getProperty(a, 'x') - pk.x) < 3 && Math.abs(gsap.getProperty(a, 'y') - pk.y) < 3 && Math.abs(gsap.getProperty(a, 'scale') - pk.scale) < .03;
-        return { tools, parkedOk, filling: g.filling, phase: g.phase };
+        const g = __potager.game;
+        return { tools, filling: g.filling, phase: g.phase };
       });
       for (const o of s.tools) {
         const home = Math.abs(o.x) < 1.5 && Math.abs(o.y) < 1.5 && Math.abs(o.rot) < 2 && Math.abs(o.sc - 1) < .03 && o.inCase;
-        const ok = home || (o.id === 'arrosoir' && (s.parkedOk || s.filling));
+        const ok = home || (o.id === 'arrosoir' && s.filling);
         t(ok, `${w}x${h} ${L} : ${o.id} à sa place (x ${o.x.toFixed(0)}, y ${o.y.toFixed(0)}, rot ${o.rot.toFixed(0)}, échelle ${o.sc.toFixed(2)}, phase ${s.phase})`);
       }
       for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
@@ -119,12 +118,12 @@ const srv = http.createServer((req, res) => {
       await page.setViewportSize({ width: h, height: w }); await wait(200); await page.setViewportSize({ width: w, height: h });
       await atRest(`${R} rotation`);
     }
-    // 7. arrosoir : plongé dans le tonneau puis partie suivante : il reste posé plein à côté, ou rentre
+    // 7. arrosoir : plongé dans le tonneau, il revient plein dans sa case ; puis partie suivante
     await slide(await ctr('#arrosoir'), await page.evaluate(() => { const T = SPOTS.tonneau; return svgPt(T.x + T.w / 2, T.bord - 3); }), { steps: 8 });
-    await page.waitForFunction(() => __potager.game.parked, null, { timeout: 8000 }).catch(() => {});
-    await atRest('arrosoir rempli, posé');
+    await page.waitForFunction(() => __potager.game.water > 1.3 && !__potager.game.filling, null, { timeout: 8000 }).catch(() => {});
+    await atRest('arrosoir rempli, revenu dans sa case');
     await page.evaluate(() => __potager.startRound());
-    await atRest('arrosoir posé, partie suivante');
+    await atRest('arrosoir rempli, partie suivante');
     t(!errors.length, `${w}x${h} pas d'erreur JS ${errors.join(' | ')}`);
     await ctx.close();
   }

@@ -118,28 +118,7 @@ function SCENE() {
     <ellipse cx="${T.x + T.w / 2}" cy="${T.y + .9}" rx="${T.w / 2 - 1.4}" ry="1.3" fill="url(#g-eau)"/>
     <circle cx="${T.x + 13}" cy="${SOL - 14}" r="2.2" fill="#3a9be0" opacity=".9"/><circle cx="${T.x + 12.4}" cy="${SOL - 14.6}" r=".6" fill="#fff"/>
   </g></g>
-  <g id="chemin"></g>
   <rect id="parcelle-hit" x="${P.x - 2}" y="${SOL - 14}" width="${P.w + 4}" height="30" fill="transparent"/>`;
-}
-
-/* La frise des étapes (en bas du jardin, dans la terre) : une planche, une pastille par étape.
-   faite = cochée en vert, en cours = grande avec un anneau doré, à venir = pâle. */
-function CHEMIN(steps, cur, veg, S = SPOTS.chemin) {
-  const n = steps.length, gap = S.w / n, r = S.h / 2 - .6;
-  const plank = `<rect x="${S.x}" y="${S.y}" width="${S.w}" height="${S.h}" rx="${S.h / 2}" fill="url(#g-bois)" stroke="#5e3a1f" stroke-width=".5"/>
-    <rect x="${S.x + 1}" y="${S.y + .8}" width="${S.w - 2}" height="1" rx=".5" fill="#fff" opacity=".18"/>`;
-  const dots = steps.map((k, i) => {
-    const cx = S.x + gap * (i + .5), cy = S.y + S.h / 2, state = i < cur ? 'fait' : i === cur ? 'encours' : 'avenir';
-    const rr = state === 'encours' ? r + .4 : r - 1.2;
-    const ic = `<g transform="translate(${cx - rr * .78} ${cy - rr * .78}) scale(${rr * 1.56 / 100})">${STEP_ICON[k](veg)}</g>`;
-    const link = i < n - 1 ? `<path d="M${cx + rr + .6} ${cy} H${cx + gap - r - .6}" stroke="#f4e3c4" stroke-width=".7" stroke-dasharray="1 1" opacity=".7"/>` : '';
-    return `${link}<g class="etape ${state}" data-k="${k}">
-      <circle cx="${cx}" cy="${cy}" r="${rr}" fill="${state === 'avenir' ? '#e9dcc4' : '#fffaf0'}" stroke="${state === 'encours' ? '#ffcf3f' : state === 'fait' ? '#6ad35a' : '#c9b48f'}" stroke-width="${state === 'encours' ? 1.2 : .6}"/>
-      <g opacity="${state === 'avenir' ? .45 : 1}">${ic}</g>
-      ${state === 'fait' ? `<circle cx="${cx + rr * .7}" cy="${cy - rr * .7}" r="1.7" fill="#6ad35a" stroke="#fff" stroke-width=".4"/><path d="M${cx + rr * .7 - .8} ${cy - rr * .7} l.6 .6 l1.1 -1.2" stroke="#fff" stroke-width=".5" fill="none" stroke-linecap="round"/>` : ''}
-    </g>`;
-  }).join('');
-  return plank + dots;
 }
 
 /* trou creusé : d de 0 (rien) à 1 (profond) ; HEAP : tas de terre à côté, h de 0 à 1 */

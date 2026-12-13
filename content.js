@@ -12,11 +12,9 @@ const SPOTS = {
   parcelle: { x: 42, w: 40, cx: 62 },                // la planche du potager
   trou:     { x: 50, w: 24, prof: 12 },              // le trou creusé à la pelle
   tonneau:  { x: 98, y: 28, w: 18, h: 22, bord: 30.2 }, // récupérateur d'eau ouvert (bord : avant du bord, l'arrosoir y plonge)
-  garage:   { x: 89, y: 50 },                        // où l'arrosoir plein se pose, à côté du tonneau (bas-milieu)
+  garage:   { x: 89, y: 50 },                        // où la limace va se poser en mode facile (à côté du tonneau)
   soleil:   { x: 106, y: 12, r: 7, rayons: 11, haut: .2 }, // placé par placeSun : centré, à 20 % du haut visible (rayons : rayon des rayons + marge)
-  chemin:   { x: 22, y: 87, w: 76, h: 11 },          // la frise des étapes, plantée dans la terre en bas du jardin
-  cheminHaut: { x: 5, y: 77, w: 110, h: 14 },      // portrait : la frise juste sous le trou (fond à SOL + 24) et les racines
-  terreHaut: 44,                                   // portrait : terre visible sous le sol (trou + frise + marge)
+  terre:    22,                                      // terre visible sous le sol (trou, racines, marge) : cadre()
   herbes:   [43, 57, 80],                            // mauvaises herbes (x au pied), espacées d'au moins 13 unités
   limace:   { from: 24, to: 52 },                    // la limace arrive de la gauche vers la parcelle
 };
@@ -48,7 +46,7 @@ const VEGS = {
   },
 };
 
-/* Les étapes d'une partie, dans l'ordre (la bulle du hérisson et la frise en bas du jardin les montrent).
+/* Les étapes d'une partie, dans l'ordre (la bulle du hérisson montre celle en cours).
    'imprevu' est remplacé à chaque partie par un des IMPREVUS (à tour de rôle) : arracher les mauvaises herbes,
    ou déposer la limace loin de la parcelle. */
 const STEPS = ['creuse', 'seme', 'rebouche', 'arrose', 'imprevu', 'soleil', 'recolte'];

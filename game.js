@@ -11,7 +11,7 @@ scene.innerHTML = SCENE();
 const herisson = sid('herisson'), bulle = sid('bulle'), bulleIn = sid('bulle-in'), trou = sid('trou'), tas = sid('tas'),
   rebouchePath = sid('rebouche'), grainesG = sid('graines'), planteG = sid('plante'), mouille = sid('mouille'),
   parcelleHit = sid('parcelle-hit'), soleil = sid('soleil'), tonneau = sid('tonneau'),
-  cheminG = sid('chemin'), cible = sid('cible'), anneau = $('.anneau', sid('cible'));
+  cible = sid('cible'), anneau = $('.anneau', sid('cible'));
 
 /* ====== État ====== */
 const game = {
@@ -22,7 +22,7 @@ const game = {
   seeds: 0,                // graines versées
   fill: 0,                 // reboucher (0 → 1)
   water: 0, wet: 0,        // eau dans l'arrosoir (0 → capacite), terre arrosée (0 → 1)
-  parked: false, filling: false,
+  filling: false,
   stage: 0,                // stade de pousse 0 → 4
   items: [],               // récoltes : { v, i, node, d, out, done }
   panier: [],              // ce qui est dans le panier (cette partie)
@@ -51,26 +51,16 @@ function bubbleFor() {
 }
 const refreshBubble = () => { const k = bubbleFor(); if (k) say(k); updateTarget(); };
 
-/* ====== La frise des étapes (en bas du jardin) : ce qui est fait, ce qu'on fait, ce qui vient ====== */
-function stepIndex() {
-  if (game.phase === 'fete') return game.steps.length;
-  const p = game.phase === 'pousse' ? 'soleil' : game.phase;
-  return Math.max(0, game.steps.indexOf(p));
-}
-let lastDrawn = -1;
-/* en portrait (jardin haut, cadre()) la frise se pose juste sous le trou et les racines, sur toute la largeur */
-let jardinHaut = false;
-function cheminBox() { return jardinHaut ? SPOTS.cheminHaut : SPOTS.chemin; }
 /* ====== Cadrage d'un jardin haut (portrait, téléphone surtout ; 13/12/2026) ======
-   Le jardin est calé sur sa largeur (120 unités) : un écran haut montrait une grande bande de terre vide sous la parcelle
-   (capture d'Alban, téléphone, 13/12/2026). Le viewBox descend : sous le sol on ne voit que le trou, les racines et la frise
-   juste dessous (SPOTS.terreHaut unités), tout le reste va au ciel. Tout se place par getScreenCTM (svgPt, toUnits, U). */
+   Sous le sol on ne voit que la terre utile : le trou et les racines (SPOTS.terre unités ; plus de frise depuis le 13/12/2026,
+   le hérisson montre l'étape). Le viewBox fait 120 × (SOL + terre) : un jardin large (paysage) est calé sur cette hauteur
+   (le décor déborde sur les côtés) ; un jardin haut (portrait, téléphone) est calé sur sa largeur, le bas visible reste
+   SOL + terre et tout le reste va au ciel. Tout se place par getScreenCTM (svgPt, toUnits, U). */
 function cadre() {
   const r = jardinEl.getBoundingClientRect(); if (!r.width || !r.height) return;
-  const hu = 120 * r.height / r.width;   // hauteur visible en unités quand la largeur commande
-  jardinHaut = hu > 100;
-  const y = jardinHaut ? SOL + SPOTS.terreHaut - 50 - hu / 2 : 0;   // bas visible = SOL + terre
-  scene.setAttribute('viewBox', `0 ${y.toFixed(2)} 120 100`);
+  const VH = SOL + SPOTS.terre, hu = 120 * r.height / r.width;   // hauteur visible en unités quand la largeur commande
+  const y = hu > VH ? VH - VH / 2 - hu / 2 : 0;   // bas visible = SOL + terre
+  scene.setAttribute('viewBox', `0 ${y.toFixed(2)} 120 ${VH}`);
   placeSun();
 }
 /* Le soleil : haut dans le ciel, au centre (Alban, 13/12/2026 : « un poil moins haut et au centre »). Centré dans la largeur
@@ -88,21 +78,10 @@ function placeSun() {
   sunAt.x = +x.toFixed(2); sunAt.y = +y.toFixed(2);
   soleil.setAttribute('transform', `translate(${sunAt.x} ${sunAt.y})`);
 }
-function drawChemin() {
-  const i = stepIndex();
-  cheminG.innerHTML = CHEMIN(game.steps, i, game.veg, cheminBox());
-  const cur = $('.etape.encours circle', cheminG);
-  if (cur && i !== lastDrawn) { const o = `${cur.getAttribute('cx')} ${cur.getAttribute('cy')}`;
-    Scope.run(() => gsap.fromTo($('.etape.encours', cheminG), { scale: .5 }, { scale: 1, duration: .45, ease: 'back.out(3)', svgOrigin: o, smoothOrigin: false })); }
-  lastDrawn = i;
-}
-// une tape sur la pastille en cours : la main montre le geste
-cheminG.addEventListener('click', e => { if (e.target.closest('.etape.encours')) showHelp(true); });
-
 /* ====== L'anneau en pointillés : où agir (la parcelle, le haut du tonneau) ====== */
-// les pointillés avancent à pas (≈ 13 pas/s, comme des fourmis) : chaque pas repeint le jardin, 60 fois/s c'était trop pour la tablette (FRAMEWORK § 17) ;
+// les pointillés avancent à pas (≈ 8 pas/s, comme des fourmis ; 13 pas/s dépassaient le budget de repeinte du jardin agrandi) : chaque pas repeint le jardin, 60 fois/s c'était trop pour la tablette (FRAMEWORK § 17) ;
 // arrêtés quand l'anneau est caché
-const fourmis = gsap.to(anneau, { attr: { 'stroke-dashoffset': -7.6 }, duration: 1.2, repeat: -1, ease: 'steps(16)', paused: true });
+const fourmis = gsap.to(anneau, { attr: { 'stroke-dashoffset': -7.6 }, duration: 1.2, repeat: -1, ease: 'steps(10)', paused: true });
 function updateTarget() {
   const P = SPOTS.parcelle, T = SPOTS.tonneau;
   let b = null;
@@ -153,16 +132,16 @@ const drawTools = () => {
 const drawCan = () => { arrosoirEl.innerHTML = TOOL.arrosoir(Math.min(1, game.water / SETTINGS.capacite)); };
 
 /* Les outils : attrapables seulement à leur étape (l'arrosoir : toujours, sauf pendant la plongée), et une seule pose de
-   repos. restTools : chaque outil qu'on ne tient pas et qui n'est pas en action reprend sa pose (sa case ; l'arrosoir plein
-   posé à côté du tonneau), recalculée avec l'échelle du moment (changement de partie, rotation, barre d'adresse). */
+   repos. restTools : chaque outil qu'on ne tient pas et qui n'est pas en action reprend sa case dans l'étagère du bas
+   (changement de partie, rotation, barre d'adresse). L'arrosoir rempli y revient aussi (13/12/2026 : tous les outils en bas). */
 const syncTools = () => [pelleDrag, sachetDrag, canDrag].forEach(d => d.sync());
 function restTools() {
   [pelleDrag, sachetDrag].forEach(d => { if (!d.isPressed && !d.busy()) d.rest(); });
   if (canDrag.isPressed || canDrag.busy() || game.filling || waterCall) return;
-  if (game.parked) park(true); else canDrag.rest();
+  canDrag.rest();
 }
 
-/* ====== Aide : seulement sur demande (bouton 👆 du kit, ou la pastille en cours de la frise) ======
+/* ====== Aide : seulement sur demande (bouton 👆 du kit) ======
    L'aide ne vient jamais seule (Alban, 06/12/2026) : SETTINGS.aide s sans rien faire → seul le bouton bouge.
    Une tape dessus → l'outil (ou la chose) à prendre sautille et une main montre le geste, en boucle jusqu'au prochain geste. */
 const aide = window.TheaKit && TheaKit.help ? TheaKit.help({ into: $('.bar'), idle: SETTINGS.aide, onAsk: () => askHelp() })
@@ -217,7 +196,6 @@ function setPhase(p) {
   if (p === game.phase && ['desherbe', 'limace', 'soleil'].includes(p)) return;   // déjà lancée (deux fins de geste presque en même temps)
   game.phase = p; game.essais = 0; syncTools();
   refreshBubble();
-  drawChemin();
   armHelp();
   if (p === 'soleil') cloudIn();
   if (p === 'desherbe') weedsIn();
@@ -371,7 +349,7 @@ Draggable.create(rubProxy, {
 /* ====== 4. Remplir l'arrosoir : le plonger dans le tonneau (glouglou, il ressort plein), puis arroser ======
    13/12/2026 : le robinet (moche, et « poser dessous puis taper » trop compliqué à 3 ans) est retiré. On glisse l'arrosoir
    dans le tonneau d'eau de pluie, il plonge (le bord avant du tonneau cache ce qui est sous l'eau), des bulles remontent,
-   il ressort plein, s'égoutte et se pose à côté du tonneau. Lâché près du tonneau : il y va tout seul. */
+   il ressort plein, s'égoutte et revient plein dans sa case de l'étagère du bas. Lâché près du tonneau : il y va tout seul. */
 function canSize() { return arrosoirEl.getBoundingClientRect().width / (gsap.getProperty(arrosoirEl, 'scale') || 1); }
 /* transform (pixels) qui pose l'arrosoir centré en x, le bas de sa case en bas, large de w (unités du jardin) */
 function canPose(x, bas, w) {
@@ -381,16 +359,6 @@ function canPose(x, bas, w) {
   const g = svgPt(x, bas), h = canSize() * s;
   return { x: g.x - nat.x, y: g.y - h / 2 - nat.y, scale: s, rotation: 0 };
 }
-/* posé plein à côté du tonneau (recalculé à chaque fois : l'écran a pu tourner) */
-const parkPose = () => canPose(SPOTS.garage.x, SOL, 13);
-function park(instant = false, ease = 'power2.out') {
-  game.parked = true;
-  stopHop(arrosoirEl);
-  const to = parkPose();
-  if (instant) { gsap.killTweensOf(arrosoirEl); gsap.set(arrosoirEl, to); } else gsap.to(arrosoirEl, { ...to, duration: .4, ease });
-  armHelp(); updateTarget();
-}
-function unpark() { game.parked = false; updateTarget(); }
 /* ce qui passe sous le bord avant du tonneau est caché (clip-path de la case de l'arrosoir, droit pendant la plongée) */
 function clipCan() {
   const r = arrosoirEl.getBoundingClientRect(), s = gsap.getProperty(arrosoirEl, 'scale') || 1;
@@ -413,14 +381,16 @@ function dunk() {
   if (game.filling) return;
   if (game.water >= SETTINGS.capacite - .01) return bump(arrosoirEl);
   const T = SPOTS.tonneau, cx = T.x + T.w / 2;
-  game.filling = true; game.parked = false; stopHop(arrosoirEl); canDrag.disable(); updateTarget();
+  game.filling = true; stopHop(arrosoirEl); canDrag.disable(); updateTarget();
   const haut = canPose(cx, T.bord - 2.5, 13), bas = canPose(cx, T.bord + 4, 13);
   Scope.run(() => {
     const tl = gsap.timeline({ onComplete: Scope.bind(() => {
       arrosoirEl.style.clipPath = '';
       const b = arrosoirEl.getBoundingClientRect();   // il s'égoutte au-dessus du tonneau
       for (let k = 0; k < 3; k++) fly(DROP(), { x: b.left + b.width * rand(.3, .7), y: b.bottom - b.height * .12 }, { x: b.left + b.width * rand(.3, .7), y: svgPt(0, T.bord).y }, { size: 1.8, dur: .3, fall: true });
-      game.filling = false; canDrag.enable(); park(false, 'back.out(2.5)'); refreshBubble();   // (pas de pop : il remettait l'échelle à 1)
+      game.filling = false; canDrag.enable(); armHelp();
+      canDrag.act(gsap.to(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0, duration: .6, ease: 'back.out(1.4)' }));   // retour dans sa case (hors Scope)
+      refreshBubble();
     }) });
     tl.to(arrosoirEl, { ...haut, duration: .3, ease: 'power2.out' })
       .to(arrosoirEl, { y: bas.y, duration: .32, ease: 'power2.in', onUpdate: clipCan })
@@ -452,17 +422,17 @@ function waterTick() {
 }
 function startWater() { if (!waterCall && game.wet < 1) { waterCall = gsap.to({}, { duration: .12, repeat: -1, onRepeat: waterTick }); gsap.to(arrosoirEl, { rotation: -35, duration: .2 }); } }
 function stopWater() { if (waterCall) { waterCall.kill(); waterCall = null; } gsap.to(arrosoirEl, { rotation: 0, duration: .2 }); }
-const canHome = () => { unpark(); gsap.to(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0, duration: .45, ease: 'back.out(1.4)' }); };
-// aimant du tonneau (tolérant) : tout le coin à droite de la parcelle, de bien au-dessus du tonneau à un peu sous le sol
+const canHome = () => { gsap.to(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0, duration: .45, ease: 'back.out(1.4)' }); };
+// aimant du tonneau (tolérant) : tout le coin à droite de la parcelle, de bien au-dessus du tonneau jusque dans la terre
+// (l'arrosoir arrive de l'étagère du bas)
 const overBarrel = d => { const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle, T = SPOTS.tonneau;
-  return hitTest(d.pointerX, d.pointerY, tonneau, vm(8)) || u.x > P.x + P.w + 1 && u.x < T.x + T.w + 8 && u.y > T.y - 14 && u.y < SOL + 14; };
+  return hitTest(d.pointerX, d.pointerY, tonneau, vm(8)) || u.x > P.x + P.w + 1 && u.x < T.x + T.w + 8 && u.y > T.y - 14 && u.y < SOL + 24; };
 // au-dessus de la parcelle pour arroser (tolérant)
 const overWater = d => { const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle; return u.x > P.x - 10 && u.x < P.x + P.w + 12 && u.y < SOL + 2 && u.y > SOL - 55; };
 let refusedThisDrag = false;
 const canDrag = toolDrag(arrosoirEl, {
   allowed: () => !game.filling,
-  onPress() { refusedThisDrag = false; if (game.parked) gsap.killTweensOf(arrosoirEl, 'scale'); },
-  onStart() { if (game.parked) { unpark(); gsap.to(arrosoirEl, { scale: 1.05, duration: .15 }); } },   // repris à côté du tonneau (une tape ne le décroche pas)
+  onPress() { refusedThisDrag = false; },
   onMove(d) {
     if (!overWater(d)) return stopWater();
     if (game.phase === 'arrose' && game.water > 0) return startWater();
@@ -476,14 +446,10 @@ const canDrag = toolDrag(arrosoirEl, {
     // aidé : lâché plein au-dessus de la parcelle, il reste penché et finit d'arroser, puis rentre
     if (overWater(d) && game.phase === 'arrose' && game.water > 0 && game.wet < 1) { startWater(); return true; }
     if (game.phase === 'arrose') essai();
-    unpark(); return false;
+    return false;
   },
   onTap() {
     if (game.filling) return;
-    if (game.parked) {   // posé plein à côté du tonneau : une tape ne le décroche pas (il garde sa taille)
-      const pose = parkPose(); gsap.to(arrosoirEl, { scale: pose.scale, duration: .15 });
-      if (!Mode.easy) return hop(arrosoirEl, svgPt(SPOTS.parcelle.cx, SOL - 12), pose);
-    }
     const T = SPOTS.tonneau;
     if (!Mode.easy) return hop(arrosoirEl, game.water < .2 ? svgPt(T.x + T.w / 2, T.bord - 4) : svgPt(SPOTS.parcelle.cx, SOL - 12));
     if (game.water < .2) return dunk();
@@ -683,7 +649,7 @@ function harvestReady() {
   const mine = game.items;
   Scope.run(() => () => mine.forEach(it => { it.d.kill(); it.node.remove(); }));
   game.phase = 'recolte'; syncTools();
-  refreshBubble(); drawChemin(); armHelp();
+  refreshBubble(); armHelp();
 }
 function detach(it) {
   it.out = true;
@@ -738,7 +704,7 @@ function makePull(it) {
 function fete() {
   game.phase = 'fete'; syncTools();
   armHelp();
-  drawChemin(); updateTarget();
+  updateTarget();
   bulleIn.innerHTML = STEP_ICON.legume(game.veg);
   party(); sound('ding'); happy();
   later(.8, () => {
@@ -766,7 +732,7 @@ function startRound() {
   const fi = game.forcedImprevu; game.forcedImprevu = null;
   game.imprevu = IMPREVUS.includes(fi) ? fi : IMPREVUS[game.nImprevu++ % IMPREVUS.length];
   game.steps = stepsFor(game.imprevu);
-  weeds = []; slug = null; lastDrawn = -1;
+  weeds = []; slug = null;
   Object.assign(game, { depth: 0, coups: 0, seeds: 0, fill: 0, wet: 0, stage: 0, items: [], panier: [], refus: 0, filling: false });
   trou.setAttribute('d', ''); setHeap(0); rebouchePath.setAttribute('d', '');
   grainesG.innerHTML = ''; planteG.innerHTML = ''; gsap.killTweensOf(planteG); gsap.set(planteG, { x: 0, y: 0, scaleY: 1 }); gsap.set(mouille, { opacity: 0 }); gsap.set(soleil, { opacity: 1 }); gsap.set($('.rayons', soleil), { rotation: 0, svgOrigin: '0 0' });
@@ -774,8 +740,8 @@ function startRound() {
   arrosoirEl.style.clipPath = ''; canDrag.enable();   // une plongée coupée par le changement de partie
   drawTools();
   game.phase = 'creuse'; syncTools();
-  restTools();   // après Scope.reset : chaque outil dans sa case (l'arrosoir plein reste posé à côté du tonneau)
-  drawChemin(); updateTarget();
+  restTools();   // après Scope.reset : chaque outil dans sa case de l'étagère
+  updateTarget();
   say('legume'); happy(); sound('pop');
   later(1.8, () => { if (game.phase === 'creuse') refreshBubble(); });
   armHelp();
@@ -802,7 +768,6 @@ function relayout() {
   if (cloud && game.phase === 'soleil') placeCloud(cloud, sunAt.x);
   game.items.forEach(it => { if (it.done) return; placeItem(it); if (!it.d.isDragging) settle(it, false); });
   restTools();
-  lastDrawn = stepIndex(); if (game.steps.length) drawChemin();
   weeds.forEach(w => { if (!w.out) { placeAt(w.node, WEED, w.x); if (!w.d.isDragging) gsap.set(w.node, { x: 0, y: 0, rotation: 0 }); } });
   if (slug && !slug.gone) { placeAt(slug.node, SLUG, SPOTS.limace.to); if (!slug.d.isDragging) gsap.set(slug.node, { x: 0, y: 0 }); }
   if (window.fitFond) fitFond();

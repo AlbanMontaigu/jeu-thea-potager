@@ -1,5 +1,5 @@
 /* Le potager de Théa : mise en page et décor.
-   Chaque élément a sa case : le jardin et l'étagère à outils ne se chevauchent pas ;
+   Chaque élément a sa case : le jardin et l'étagère à outils (en bas) ne se chevauchent pas ;
    les boutons du kit sont rangés dans la bande du haut (TheaKit.dock). CSS = décor ; ce qui réagit = GSAP. */
 html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -20,18 +20,18 @@ body { display: grid; grid-template-rows: 12vmin 1fr; background: #e9f6dc;
 .easy-btn.on { opacity: 1; filter: none; box-shadow: 0 0 0 .5vmin #6ad35a, 0 .5vmin 0 rgba(0, 0, 0, .12); }
 
 /* ---------- Le potager ----------
-   paysage : jardin | étagère (colonne) ; portrait : jardin, puis l'étagère en bas (rangée). */
+   dans tous les formats : le jardin, puis l'étagère à outils collée au bas de l'écran, là où tombent les doigts
+   (Alban, 13/12/2026 : « les outils devraient être tous en bas de l'écran »). */
 body { --case: 15vmin; }
-.potager { position: relative; display: grid; gap: 2vmin; padding: 2vmin; min-height: 0; min-width: 0; }
-@media (orientation: landscape) { .potager { grid-template-columns: minmax(0, 1fr) auto; } .etagere { grid-auto-flow: row; } }
-@media (orientation: portrait)  { .potager { grid-template-rows: minmax(0, 1fr) auto; } .etagere { grid-auto-flow: column; } }
+.potager { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1.6vmin; min-height: 0; min-width: 0;
+  padding: 1.6vmin 2vmin max(1.2vmin, env(safe-area-inset-bottom)); }
 .jardin { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 3vmin; background: #8b5a34;
   box-shadow: inset 0 0 0 .6vmin rgba(255, 255, 255, .5); }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #parcelle-hit { cursor: pointer; }
 
-/* l'étagère à outils : planches de bois, une case par outil, le panier en dernier */
-.etagere { display: grid; gap: 1.6vmin; padding: 1.6vmin; align-content: center; justify-content: center; border-radius: 3vmin;
+/* l'étagère à outils : une planche de bois sur toute la largeur, une case par outil, bien espacées, le panier en dernier */
+.etagere { display: grid; grid-auto-flow: column; gap: 5vmin; padding: 1.4vmin 3vmin; align-content: center; justify-content: center; border-radius: 3vmin;
   background: #c98f55; background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, .06) 0 .4vmin, transparent .4vmin 4vmin);
   box-shadow: inset 0 0 0 .6vmin #a0683c, 0 .6vmin 0 rgba(0, 0, 0, .12); }
 .case { width: var(--case); height: var(--case); border-radius: 2.4vmin; background: rgba(255, 255, 255, .3);

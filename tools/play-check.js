@@ -113,12 +113,12 @@ const srv = http.createServer((req, res) => {
     for (let k = 0; k < 20 && await G(page, 'phase') === 'rebouche'; k++) await page.mouse.move(k % 2 ? r1.x : r2.x, r1.y + (k % 3), { steps: 6 });
     await page.mouse.up();
     t(await until(page, () => __potager.game.phase === 'arrose'), `${L} rebouché (frotter)`);
-    // 4. l'arrosoir glissé dans le tonneau : il plonge, se remplit (glouglou) et se pose plein à côté, puis arroser
+    // 4. l'arrosoir glissé dans le tonneau : il plonge, se remplit (glouglou) et revient plein dans sa case en bas, puis arroser
     await drag(page, await ctr(page, '#arrosoir'), await pt(page, 107, 27));
     t(await until(page, () => __potager.game.filling, 1500), `${L} arrosoir plongé dans le tonneau`);
     t(await until(page, () => /inset/.test(document.querySelector('#arrosoir').style.clipPath), 1500), `${L} … le bord du tonneau cache ce qui est sous l'eau`);
     t(await until(page, () => document.querySelectorAll('#fx .flyer').length > 0, 2000), `${L} … des bulles remontent`);
-    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling && __potager.game.parked, 5000), `${L} arrosoir ressorti plein, posé à côté du tonneau`);
+    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling && (a => Math.abs(gsap.getProperty(a, 'x')) < 2 && Math.abs(gsap.getProperty(a, 'y')) < 2 && Math.abs(gsap.getProperty(a, 'scale') - 1) < .03)(document.querySelector('#arrosoir')), 5000), `${L} arrosoir ressorti plein, revenu dans sa case en bas`);
     t(await page.evaluate(() => !document.querySelector('#arrosoir').style.clipPath), `${L} … entier (plus rien de caché)`);
     t(await page.evaluate(() => !document.querySelector('#robinet, #robinet-hit')), `${L} plus de robinet`);
     await drag(page, await ctr(page, '#arrosoir'), await pt(page, 70, 36), { release: false });
@@ -126,7 +126,7 @@ const srv = http.createServer((req, res) => {
     await page.mouse.up();
     t(watered, `${L} arrosé`);
     t(await page.evaluate(() => +getComputedStyle(document.querySelector('#mouille')).opacity) > .9, `${L} la terre est mouillée`);
-    t(await page.evaluate(() => document.querySelectorAll('#chemin .etape.fait').length) === 4, `${L} frise : 4 étapes cochées`);
+    t(await page.evaluate(() => !document.querySelector('#chemin, .etape')), `${L} plus de frise des étapes`);
     await imprevu(page, L);
     // 5. le nuage : le glisser loin du soleil → ça pousse
     await page.waitForSelector('.nuage'); await wait(400);
@@ -178,10 +178,10 @@ const srv = http.createServer((req, res) => {
     // arrosoir : lâché à côté du tonneau (pas dedans) → il y plonge tout seul et ressort plein
     await drag(page, await ctr(page, '#arrosoir'), await P(87, 32), { steps: 8 });
     t(await until(page, () => __potager.game.filling, 1500), `${L} arrosoir lâché près du tonneau : il y plonge tout seul`);
-    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling && __potager.game.parked, 5000), `${L} ressorti plein`);
-    // une tape sur l'arrosoir posé : il reste à côté du tonneau
-    { const c = await ctr(page, '#arrosoir'); await page.mouse.click(c.x, c.y); await wait(500); }
-    t(await G(page, 'parked'), `${L} une tape sur l'arrosoir posé ne le décroche pas`);
+    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling && (a => Math.abs(gsap.getProperty(a, 'x')) < 2 && Math.abs(gsap.getProperty(a, 'y')) < 2 && Math.abs(gsap.getProperty(a, 'scale') - 1) < .03)(document.querySelector('#arrosoir')), 5000), `${L} ressorti plein, revenu dans sa case`);
+    // une tape sur l'arrosoir rempli : il saute vers la parcelle et revient dans sa case
+    { const c = await ctr(page, '#arrosoir'); await page.mouse.click(c.x, c.y); await wait(900); }
+    t(await page.evaluate(() => (a => Math.abs(gsap.getProperty(a, 'x')) < 2 && Math.abs(gsap.getProperty(a, 'y')) < 2 && Math.abs(gsap.getProperty(a, 'scale') - 1) < .03)(document.querySelector('#arrosoir'))), `${L} une tape sur l'arrosoir : il reste dans sa case`);
     // lâché au-dessus de la parcelle → il finit d'arroser
     await drag(page, await ctr(page, '#arrosoir'), await P(66, 30), { steps: 8 });
     t(await until(page, () => __potager.game.phase === 'limace', 6000), `${L} arrosoir lâché au-dessus : il finit d'arroser`);
@@ -253,7 +253,7 @@ const srv = http.createServer((req, res) => {
       return { vmin, W: innerWidth, H: innerHeight,
         jardin: R(q('#jardin')), etagere: R(q('#etagere')), bar: R(q('.bar')), cases: [...document.querySelectorAll('.case')].map(R),
         herisson: R(q('#herisson')), bulle: R(q('#bulle')), tonneau: R(q('#tonneau')), plante: R(q('#plante')), items,
-        kit: [...document.querySelectorAll('.bar .tk-btn, .bar .easy-btn')].map(R) };
+        tools: [...document.querySelectorAll('.outil, .panier')].map(R), kit: [...document.querySelectorAll('.bar .tk-btn, .bar .easy-btn')].map(R) };
     });
     const hit = (a, b, pad = 0) => a.l < b.r - pad && b.l < a.r - pad && a.t < b.b - pad && b.t < a.b - pad;
     const inside = (a, b, pad = 1) => a.l >= b.l - pad && a.r <= b.r + pad && a.t >= b.t - pad && a.b <= b.b + pad;
@@ -271,11 +271,11 @@ const srv = http.createServer((req, res) => {
       t(!hit(a, m.plante, 1) && inside(a, m.jardin), `${L} ${n} : dans le jardin, pas sur la plante`);
     t(!hit(m.bulle, m.tonneau) && !hit(m.herisson, m.tonneau), `${L} hérisson / bulle / tonneau séparés`);
     m.kit.forEach((k, i) => { t(inside(k, m.bar, 2), `${L} bouton ${i} dans la bande du haut`); m.kit.slice(i + 1).forEach(o => t(!hit(k, o, 1), `${L} boutons ${i} séparés`)); });
-    // la frise des étapes : dans le jardin, sous la terre, ne touche rien
-    const fr = await page.evaluate(() => { const r = document.querySelector('#chemin').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
-    t(inside(fr, m.jardin), `${L} frise dans le jardin`);
-    t(![m.herisson, m.bulle, m.tonneau, ...m.items].some(o => hit(fr, o)), `${L} frise ne touche ni hérisson, bulle, tonneau, récoltes`);
-    t(fr.h >= 6 * m.vmin, `${L} frise lisible (${(fr.h / m.vmin).toFixed(1)} vmin)`);
+    // tous les outils en bas de l'écran (Alban, 13/12/2026) : une seule étagère sous le jardin, collée au bas, cases espacées
+    t(m.etagere.t >= m.jardin.b - 1 && m.H - m.etagere.b <= 4 * m.vmin, `${L} étagère sous le jardin, au bas de l'écran (marge ${((m.H - m.etagere.b) / m.vmin).toFixed(1)} vmin)`);
+    t(m.cases.length === 4 && m.cases.every(c => inside(c, m.etagere) && Math.abs(c.t - m.cases[0].t) < 1), `${L} les 4 cases sur une rangée dans l'étagère du bas`);
+    m.cases.slice(1).forEach((c, i) => t(c.l - m.cases[i].r >= 3 * m.vmin, `${L} cases ${i} et ${i + 1} espacées (${((c.l - m.cases[i].r) / m.vmin).toFixed(1)} vmin)`));
+    t(m.tools.every(o => m.cases.some(c => inside(o, c, 2))), `${L} chaque outil dans sa case`);
     t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
     await ctx.close();
     // les imprévus : herbes et limace dans le jardin, sur rien, assez grandes
@@ -284,12 +284,12 @@ const srv = http.createServer((req, res) => {
       const q = await o.page.evaluate(() => {
         const R = n => { const r = n.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
         return { ob: [...document.querySelectorAll('.herbe, .limace')].map(R), her: R(document.querySelector('#herisson')), bul: R(document.querySelector('#bulle')),
-          ton: R(document.querySelector('#tonneau')), fr: R(document.querySelector('#chemin')), jar: R(document.querySelector('#jardin')) };
+          ton: R(document.querySelector('#tonneau')), jar: R(document.querySelector('#jardin')) };
       });
       const LL = `[${w}x${h} ${v} ${imp}]`;
       t(q.ob.length === (imp === 'desherbe' ? 3 : 1), `${LL} présents`);
       q.ob.forEach((a, i) => {
-        t(inside(a, q.jar) && ![q.her, q.bul, q.ton, q.fr].some(b => hit(a, b)), `${LL} ${i} dans le jardin, sur rien`);
+        t(inside(a, q.jar) && ![q.her, q.bul, q.ton].some(b => hit(a, b)), `${LL} ${i} dans le jardin, sur rien`);
         t(a.w >= 9.5 * m.vmin, `${LL} ${i} assez grand (${(a.w / m.vmin).toFixed(1)} vmin)`);
         q.ob.slice(i + 1).forEach(b => t(!hit(a, b, 1), `${LL} ${i} séparé des autres`));
       });
