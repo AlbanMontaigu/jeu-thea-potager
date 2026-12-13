@@ -15,6 +15,8 @@ const SPOTS = {
   garage:   { x: 89, y: 50 },                        // où l'arrosoir plein se pose, à côté du tonneau (bas-milieu)
   soleil:   { x: 106, y: 12, r: 7, rayons: 11, haut: .2 }, // placé par placeSun : centré, à 20 % du haut visible (rayons : rayon des rayons + marge)
   chemin:   { x: 22, y: 87, w: 76, h: 11 },          // la frise des étapes, plantée dans la terre en bas du jardin
+  cheminHaut: { x: 5, y: 77, w: 110, h: 14 },      // portrait : la frise juste sous le trou (fond à SOL + 24) et les racines
+  terreHaut: 44,                                   // portrait : terre visible sous le sol (trou + frise + marge)
   herbes:   [43, 57, 80],                            // mauvaises herbes (x au pied), espacées d'au moins 13 unités
   limace:   { from: 24, to: 52 },                    // la limace arrive de la gauche vers la parcelle
 };

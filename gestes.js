@@ -120,19 +120,31 @@ function overPlot(px, py, { top = 22, bottom = 14, side = 8 } = {}) {
    Il se glisse ; lâché ailleurs, il revient à sa place sans punition. Une tape : onTap (mode facile = fait le geste,
    sinon l'outil saute vers sa cible pour montrer où aller). onStart(d) au début du glisser, onMove(d) pendant, onDrop(d) au lâcher
    (renvoie true s'il ne doit pas revenir à sa place). L'outil prend le doigt sur toute sa case (.outil::before, qui le suit
-   quand il est posé ailleurs, ex. l'arrosoir posé à côté du tonneau), et le glisser démarre au moindre mouvement (4 px). */
-function toolDrag(node, { onMove = () => {}, onDrop = () => false, onTap = () => {}, onPress = () => {}, onStart = () => {} }) {
-  const back = () => gsap.to(node, { x: 0, y: 0, scale: 1, rotation: 0, duration: .4, ease: 'back.out(1.6)' });
+   quand il est posé ailleurs, ex. l'arrosoir posé à côté du tonneau), et le glisser démarre au moindre mouvement (4 px).
+   Une seule pose de repos (bug « outils en l'air », 13/12/2026) : sa case (x = y = 0), ou en main, ou en action (d.act :
+   pelletée, sachet qui finit de verser…, toujours terminée par le retour). Ses animations ne vivent PAS dans Scope : Scope.reset
+   rembobine (gsap.context.revert) et renvoyait l'outil là où sa dernière action avait commencé, au-dessus de la parcelle.
+   allowed() faux (pas son étape) : l'outil n'est pas attrapable, ne bouge pas, onRefuse() à l'appui (d.sync() après chaque
+   changement d'étape ; jamais désactivé pendant qu'on le tient, ce sera au lâcher). d.rest() : remis à sa case sur-le-champ. */
+function toolDrag(node, { onMove = () => {}, onDrop = () => false, onTap = () => {}, onPress = () => {}, onStart = () => {},
+  allowed = () => true, onRefuse = () => {} }) {
+  const stopAct = () => { if (node._act) { node._act.kill(); node._act = null; } };
+  const back = () => { stopAct(); stopHop(node); return gsap.to(node, { x: 0, y: 0, scale: 1, rotation: 0, duration: .4, ease: 'back.out(1.6)' }); };
   const d = Draggable.create(node, {
     type: 'x,y', zIndexBoost: true, minimumMovement: 4,
-    onPress() { stopHop(node); onPress(this); gsap.to(node, { scale: 1.12, duration: .12 }); },
-    onRelease() { if (!this.isDragging) gsap.to(node, { scale: 1, duration: .15 }); },
+    onPress() { stopHop(node); stopAct(); onPress(this); gsap.to(node, { scale: 1.12, duration: .12 }); },
+    onRelease() { if (!this.isDragging) gsap.to(node, { scale: 1, duration: .15 }); gsap.delayedCall(.02, d.sync); },
     onClick() { onTap(this); },
     onDragStart() { onStart(this); },
     onDrag() { onMove(this); },
     onDragEnd() { if (!onDrop(this)) back(); },
   })[0];
   d.back = back;
+  d.act = tl => { stopAct(); stopHop(node); node._act = tl; return tl; };
+  d.busy = () => !!(node._act && node._act.isActive());
+  d.sync = () => { const ok = !!allowed(); if (ok && !d.enabled()) d.enable(); else if (!ok && d.enabled() && !d.isPressed) d.disable(); };
+  d.rest = () => { stopAct(); stopHop(node); gsap.killTweensOf(node); gsap.set(node, { x: 0, y: 0, scale: 1, rotation: 0 }); };
+  node.addEventListener('pointerdown', () => { if (!d.enabled()) onRefuse(); });
   return d;
 }
 /* faire sauter un objet vers une cible puis revenir : « c'est là-bas ».
