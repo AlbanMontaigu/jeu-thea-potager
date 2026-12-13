@@ -74,6 +74,17 @@ function cadre() {
   const hu = 120 * r.height / r.width;   // hauteur visible en unités quand la largeur commande
   const y = hu > 100 ? SOL + Math.min(Math.max(hu * .45, 50), 85) - 50 - hu / 2 : 0;   // bas visible = SOL + terre
   scene.setAttribute('viewBox', `0 ${y.toFixed(2)} 120 100`);
+  placeSun();
+}
+/* Le soleil reste haut dans le ciel, quel que soit l'écran (Alban, 13/12/2026) : en portrait le ciel visible monte bien
+   au-dessus du viewBox, un soleil fixe à y = 12 tombait sur l'horizon. On le cale sur le haut visible du jardin (marge = son
+   halo), à droite (sans dépasser le bord). Le nuage et l'aide lisent sunAt. */
+const sunAt = { x: SPOTS.soleil.x, y: SPOTS.soleil.y };
+function placeSun() {
+  const r = jardinEl.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const tl = toUnits(r.left, r.top), br = toUnits(r.right, r.bottom);
+  sunAt.y = +(tl.y + 13).toFixed(2); sunAt.x = +Math.min(SPOTS.soleil.x, br.x - 14).toFixed(2);
+  soleil.setAttribute('transform', `translate(${sunAt.x} ${sunAt.y})`);
 }
 function drawChemin() {
   const i = stepIndex();
@@ -165,7 +176,7 @@ function helpTarget() {
     case 'arrose':
       if (game.water < .2) return { node: arrosoirEl, to: svgPt(SPOTS.tonneau.x + SPOTS.tonneau.w / 2, SPOTS.tonneau.bord - 2) };
       return { node: arrosoirEl, to: svgPt(SPOTS.parcelle.cx + 6, SOL - 14) };
-    case 'soleil': return cloud ? { node: cloud, to: svgPt(140, SPOTS.soleil.y) } : null;
+    case 'soleil': return cloud ? { node: cloud, to: svgPt(sunAt.x + 34, sunAt.y) } : null;
     case 'desherbe': { const w = weeds.find(w => !w.out); return w ? { node: w.node, to: { x: centerOf(w.node).x, y: centerOf(w.node).y - vm(14) } } : null; }
     case 'limace': return slug && !slug.gone ? { node: slug.node, to: svgPt(SPOTS.limace.from - 16, SOL - 3) } : null;
     case 'recolte': {
@@ -565,13 +576,13 @@ function slugIn() {
 /* ====== 5. Chasser le nuage : le soleil fait pousser ====== */
 let cloud = null;
 function placeCloud(node, ux) {
-  const w = 26 * U(), h = w * .6, p = svgPt(ux, SPOTS.soleil.y);
+  const w = 26 * U(), h = w * .6, p = svgPt(ux, sunAt.y);
   node.style.width = w + 'px'; node.style.height = h + 'px';
   node.style.left = (p.x - w / 2) + 'px'; node.style.top = (p.y - h / 2) + 'px';
 }
 function cloudIn() {
   cloud = el('div', 'item nuage', CLOUD()); itemsEl.appendChild(cloud);
-  placeCloud(cloud, SPOTS.soleil.x);
+  placeCloud(cloud, sunAt.x);
   Scope.run(() => {
     gsap.from(cloud, { x: vm(40), opacity: 0, duration: .9, ease: 'power2.out' });
     gsap.to(soleil, { opacity: .55, duration: .6 });
@@ -599,7 +610,9 @@ function grow() {
   Scope.run(() => {
     const tl = gsap.timeline();
     tl.to(soleil, { opacity: 1, duration: .4 })
-      .fromTo($('.rayons', soleil), { rotation: 0 }, { rotation: 90, svgOrigin: `${SPOTS.soleil.x} ${SPOTS.soleil.y}`, duration: SETTINGS.pousse * 4, ease: 'none' }, '<');
+      // les rayons tournent sur eux-mêmes : svgOrigin est dans le repère du groupe #soleil (déjà translaté), donc 0 0.
+      // L'ancien « 106 12 » les envoyait tourner autour d'un point à 100 unités : partis hors de l'écran jusqu'à la pousse suivante
+      .fromTo($('.rayons', soleil), { rotation: 0 }, { rotation: 72, svgOrigin: '0 0', duration: SETTINGS.pousse * 4, ease: 'none' }, '<');
     for (let st = 1; st <= 4; st++) {
       tl.call(Scope.bind(() => {
         game.stage = st;
@@ -740,7 +753,7 @@ function startRound() {
   weeds = []; slug = null; lastDrawn = -1;
   Object.assign(game, { depth: 0, coups: 0, seeds: 0, fill: 0, wet: 0, stage: 0, items: [], panier: [], refus: 0, filling: false });
   trou.setAttribute('d', ''); setHeap(0); rebouchePath.setAttribute('d', '');
-  grainesG.innerHTML = ''; planteG.innerHTML = ''; gsap.killTweensOf(planteG); gsap.set(planteG, { x: 0, y: 0, scaleY: 1 }); gsap.set(mouille, { opacity: 0 }); gsap.set(soleil, { opacity: 1 });
+  grainesG.innerHTML = ''; planteG.innerHTML = ''; gsap.killTweensOf(planteG); gsap.set(planteG, { x: 0, y: 0, scaleY: 1 }); gsap.set(mouille, { opacity: 0 }); gsap.set(soleil, { opacity: 1 }); gsap.set($('.rayons', soleil), { rotation: 0, svgOrigin: '0 0' });
   if (!tete('o')) $('.h-bouche', herisson).innerHTML = FACE.content();
   arrosoirEl.style.clipPath = ''; canDrag.enable();   // une plongée coupée par le changement de partie
   if (game.parked) park(true); else if (!canDrag.isDragging) gsap.set(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0 });
@@ -770,7 +783,7 @@ function skipTo(step) {
    chaque chose reprend sa pose de repos, recalculée avec la nouvelle échelle. */
 function relayout() {
   cadre();
-  if (cloud && game.phase === 'soleil') placeCloud(cloud, SPOTS.soleil.x);
+  if (cloud && game.phase === 'soleil') placeCloud(cloud, sunAt.x);
   game.items.forEach(it => { if (it.done) return; placeItem(it); if (!it.d.isDragging) settle(it, false); });
   if (game.parked && !canDrag.isDragging) park(true);
   lastDrawn = stepIndex(); if (game.steps.length) drawChemin();
