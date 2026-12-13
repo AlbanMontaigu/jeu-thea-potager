@@ -3,7 +3,8 @@
 // node tools/sol-check.js [--only carotte,tomate] [--size 1280x800]   (| tail -20) — dernière ligne : VERDICT: OK|FAIL
 //   plante : chaque morceau peint (<image>) a son bas sur la ligne de sol (−1,5 … +2 unités), le pied dans la parcelle ;
 //   récolte accrochée : racine à cheval sur la ligne de sol, fruit sur son pied ; récolte posée : bas sur la ligne de sol ;
-//   fond peint : sa ligne de sol tombe sur celle du jeu (± 3 px).
+//   fond peint : sa ligne de sol tombe sur celle du jeu (± 3 px) ; groupe de la plante sans décalage d'animation ; fruit dans le
+//   feuillage peint ; 3 parties de suite en vraie pousse (formats téléphone + tablette portrait).
 const path = require('path'), fs = require('fs'), http = require('http');
 const { chromium } = require('playwright-core');
 const ROOT = path.resolve(__dirname, '..');
@@ -11,7 +12,8 @@ const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const VEGS = arg('--only', 'radis,carotte,tomate,fraise,salade').split(',');
 const SIZES = process.argv.includes('--size') ? [arg('--size').split('x').map(Number)]
-  : [[1280, 800], [800, 1280], [1024, 768], [768, 1024], [412, 915], [915, 412], [1920, 1080]];
+  : [[1280, 800], [800, 1280], [1024, 768], [768, 1024], [412, 915], [915, 412], [1920, 1080], [412, 780], [384, 780], [360, 740]];
+const PHONES = process.argv.includes('--size') ? SIZES : [[412, 915], [412, 780], [360, 740], [800, 1280]];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wav': 'audio/wav', '.png': 'image/png', '.webp': 'image/webp' };
 let bad = 0, checks = 0;
 const t = (ok, msg) => { checks++; if (!ok) { bad++; console.log('FAIL ' + msg); } else if (process.env.VERBOSE) console.log('ok   ' + msg); };
@@ -46,6 +48,10 @@ const srv = http.createServer((req, res) => {
     // légume qui grossit sous la terre (autocollant coupé au sol) : visible seulement sous la ligne de sol
     const sous = [...document.querySelectorAll('#plante .sous')].map(n => { const c = n.querySelector('image').getBoundingClientRect(); return rel(Math.max(c.top, sol)); });
     const pied = document.querySelector('#plante').getBoundingClientRect();
+    // décalage laissé par une animation sur le groupe (bug « plante en l'air » : smoothOrigin qui s'additionne d'une pousse à l'autre)
+    const tm = document.querySelector('#plante').transform.baseVal.consolidate(), derive = tm ? Math.hypot(tm.matrix.e, tm.matrix.f) : 0;
+    // la plante telle qu'on la voit (union des images peintes) : un fruit accroché doit tomber dedans
+    const pl = plante.length ? { l: Math.min(...plante.map(p => p.l)), r: Math.max(...plante.map(p => p.r)), t: Math.min(...plante.map(p => p.t)), b: Math.max(...plante.map(p => p.b)) } : null;
     const items = g.items.filter(it => !it.done && it.node.isConnected).map(it => ({ out: it.out, racine: VEGS[it.v].kind === 'racine', ...R(vis(it.node)) }));
     const herbes = __potager.weeds().filter(w => !w.out).map(w => R(vis(w.node)));
     const s = __potager.slug(), limace = s && !s.gone ? [R(vis(s.node))] : [];
@@ -60,7 +66,7 @@ const srv = http.createServer((req, res) => {
     // le hérisson peint : le bas de son corps (les pattes) sur la ligne de sol ; l'arrosoir posé plein à côté du tonneau
     const hc = document.querySelector('#herisson .h-corps image'), her = hc ? R(hc) : null;
     const can = g.parked && !g.filling ? R(vis(document.querySelector('#arrosoir'))) : null;
-    return { her, can, phase: g.phase, stage: g.stage, P: [P.x, P.x + P.w], plante, sous, piedB: rel(pied.bottom), piedT: rel(pied.top), items, herbes, limace, fond,
+    return { her, can, derive, pl, phase: g.phase, stage: g.stage, P: [P.x, P.x + P.w], plante, sous, piedB: rel(pied.bottom), piedT: rel(pied.top), items, herbes, limace, fond,
       peint: j.classList.contains('peint'), pieces: document.querySelectorAll('#plante *').length };
   });
   function verify(m, L) {
@@ -70,6 +76,7 @@ const srv = http.createServer((req, res) => {
       t(p.b > -1.5 && p.b < 2, `${L} plante ${i} posée sur la terre (bas à ${p.b.toFixed(1)} u)`);
       t(inPlot(p), `${L} plante ${i} dans la parcelle`);
     });
+    if (m.pieces) t(m.derive < .2 && m.derive >= 0, `${L} plante sans décalage d'animation (${(+m.derive).toFixed(2)} u)`);
     if (m.peint) t(!!m.her, `${L} hérisson peint`);
     if (m.her) t(m.her.b > -.5 && m.her.b < 1.2, `${L} hérisson : les pattes sur le sol (bas à ${m.her.b.toFixed(2)} u)`);
     if (m.can) t(m.can.b > -1.5 && m.can.b < 2, `${L} arrosoir posé à côté du tonneau : sur le sol (bas à ${m.can.b.toFixed(2)} u)`);
@@ -78,7 +85,12 @@ const srv = http.createServer((req, res) => {
     m.items.forEach((it, i) => {
       if (it.out) t(it.b > -1.5 && it.b < 2.5, `${L} récolte ${i} posée : sur la terre (bas à ${it.b.toFixed(1)} u)`);
       else if (it.racine) t(it.t < 0 && it.b > 0, `${L} récolte ${i} accrochée : à cheval sur la ligne de sol (${it.t.toFixed(1)} … ${it.b.toFixed(1)} u)`);
-      else t(it.b > m.piedT - 1 && it.t < 1, `${L} fruit ${i} accroché à son pied (${it.t.toFixed(1)} … ${it.b.toFixed(1)} u)`);
+      else {
+        t(it.b > m.piedT - 1 && it.t < 1, `${L} fruit ${i} accroché à son pied (${it.t.toFixed(1)} … ${it.b.toFixed(1)} u)`);
+        // dans le feuillage peint : son milieu tombe dans la boîte de la plante (± 1,5 u sur les côtés)
+        const cx = (it.l + it.r) / 2, cy = (it.t + it.b) / 2;
+        if (m.pl) t(cx > m.pl.l - 1.5 && cx < m.pl.r + 1.5 && cy > m.pl.t && cy < m.pl.b, `${L} fruit ${i} dans le feuillage du pied (milieu ${cx.toFixed(1)}, ${cy.toFixed(1)} ; pied ${m.pl.l.toFixed(1)}…${m.pl.r.toFixed(1)} × ${m.pl.t.toFixed(1)}…${m.pl.b.toFixed(1)})`);
+      }
       t(inPlot(it), `${L} récolte ${i} au-dessus de sa parcelle`);
     });
     [...m.herbes, ...m.limace].forEach((h, i) => t(h.b > -1.5 && h.b < 6, `${L} herbe/limace ${i} sur la terre (bas à ${h.b.toFixed(1)} u)`));
@@ -92,14 +104,33 @@ const srv = http.createServer((req, res) => {
     await page.waitForSelector('.nuage'); await wait(500);
     const c = await page.evaluate(() => { const r = document.querySelector('.nuage').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x + 200, c.y, { steps: 8 }); await page.mouse.up();
-    for (let st = 1; st <= 3; st++) {
+    for (let st = 1; st <= 4; st++) {
       const ok = await page.waitForFunction(st => __potager.game.stage >= st, st, { timeout: 5000 }).then(() => true, () => false);
       t(ok, `[pousse ${v}] stade ${st} atteint`); if (!ok) break;
-      await wait(250);   // fin du « scaleY » de pousse
+      await wait(st === 4 ? 900 : 250);   // fin du « scaleY » de pousse (et des récoltes qui apparaissent)
       if (st === 2) { await page.setViewportSize({ width: size[1], height: size[0] }); await wait(400); }
       verify(await measure(page), `[pousse ${v} stade ${st}${st >= 2 ? ' après rotation' : ''}]`);
     }
     t(!errors.length, `[pousse ${v}] aucune erreur JS ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+
+  /* 1 bis. plusieurs parties de suite, en vraie pousse (pas de saut #s=recolte), formats téléphone et tablette portrait :
+     le décalage d'une animation sur le groupe de la plante s'additionnait d'une partie à l'autre (plante et fruits en l'air) */
+  for (const size of PHONES) for (const v of VEGS) {
+    const L = `[${size.join('x')} ${v}]`;
+    const { ctx, page, errors } = await open(`v=${v}&s=soleil`, size);
+    for (let round = 1; round <= 3; round++) {
+      if (round > 1) await page.evaluate(v => { __potager.game.forced = v; __potager.startRound(); __potager.skipTo('soleil'); }, v);
+      await page.waitForSelector('.nuage'); await wait(400);
+      const c = await page.evaluate(() => { const r = document.querySelector('.nuage').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x + 200, c.y, { steps: 8 }); await page.mouse.up();
+      const ok = await page.waitForFunction(() => __potager.game.stage >= 4, null, { timeout: 15000 }).then(() => true, () => false);
+      t(ok, `${L} partie ${round} : la plante a poussé`); if (!ok) break;
+      await wait(900);
+      verify(await measure(page), `${L} partie ${round} mûr (vraie pousse)`);
+    }
+    t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
     await ctx.close();
   }
 

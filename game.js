@@ -62,7 +62,18 @@ let lastDrawn = -1;
 function cheminBox() {
   const bottom = toUnits(0, jardinEl.getBoundingClientRect().bottom).y;
   if (bottom < 112) return SPOTS.chemin;
-  const h = 15; return { x: 5, w: 110, h, y: Math.min(SOL + 62, SOL + (bottom - SOL) * .42) - h / 2 };
+  // jardin haut (portrait) : la frise se pose en bas de la terre, sous les racines, pas au milieu
+  const h = 15; return { x: 5, w: 110, h, y: Math.max(SOL + 34, bottom - h - 4) };
+}
+/* ====== Cadrage d'un jardin haut (portrait, téléphone surtout ; 13/12/2026) ======
+   Le jardin est calé sur sa largeur (120 unités) : un écran haut montrait autant de terre vide que de ciel, la ligne de sol
+   à mi-hauteur et tout le jardin tassé en haut. Le viewBox descend : la terre visible sous le sol est limitée (45 % de la
+   hauteur, 50 à 85 unités), le reste va au ciel. Tout se place par getScreenCTM (svgPt, toUnits, U) : rien d'autre ne change. */
+function cadre() {
+  const r = jardinEl.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const hu = 120 * r.height / r.width;   // hauteur visible en unités quand la largeur commande
+  const y = hu > 100 ? SOL + Math.min(Math.max(hu * .45, 50), 85) - 50 - hu / 2 : 0;   // bas visible = SOL + terre
+  scene.setAttribute('viewBox', `0 ${y.toFixed(2)} 120 100`);
 }
 function drawChemin() {
   const i = stepIndex();
@@ -595,7 +606,9 @@ function grow() {
         if (st === 1) grainesG.innerHTML = '';
         planteG.innerHTML = PLANT[game.veg](st, xsOf(game.veg));
         sound(st === 4 ? 'ding' : 'pousse');
-        gsap.fromTo(planteG, { scaleY: .7 }, { scaleY: 1, duration: .5, ease: 'back.out(2)', svgOrigin: `${SPOTS.parcelle.cx} ${SOL}` });
+        // contenu qui change à chaque stade : smoothOrigin: false et x/y remis à 0, sinon GSAP compense le changement de boîte par un
+        // décalage qui s'additionne d'un stade et d'une partie à l'autre (bug « plante en l'air », 13/12/2026 : −38 unités à la 4e partie)
+        gsap.fromTo(planteG, { scaleY: .7, x: 0, y: 0 }, { scaleY: 1, duration: .5, ease: 'back.out(2)', svgOrigin: `${SPOTS.parcelle.cx} ${SOL}`, smoothOrigin: false, overwrite: true });
         const p = svgPt(SPOTS.parcelle.cx, SOL - 6 * st); sparkle(p.x, p.y, 4);
         if (st === 4) harvestReady();
       }), null, st === 1 ? .4 : `+=${SETTINGS.pousse}`);
@@ -727,7 +740,7 @@ function startRound() {
   weeds = []; slug = null; lastDrawn = -1;
   Object.assign(game, { depth: 0, coups: 0, seeds: 0, fill: 0, wet: 0, stage: 0, items: [], panier: [], refus: 0, filling: false });
   trou.setAttribute('d', ''); setHeap(0); rebouchePath.setAttribute('d', '');
-  grainesG.innerHTML = ''; planteG.innerHTML = ''; gsap.set(mouille, { opacity: 0 }); gsap.set(soleil, { opacity: 1 });
+  grainesG.innerHTML = ''; planteG.innerHTML = ''; gsap.killTweensOf(planteG); gsap.set(planteG, { x: 0, y: 0, scaleY: 1 }); gsap.set(mouille, { opacity: 0 }); gsap.set(soleil, { opacity: 1 });
   if (!tete('o')) $('.h-bouche', herisson).innerHTML = FACE.content();
   arrosoirEl.style.clipPath = ''; canDrag.enable();   // une plongée coupée par le changement de partie
   if (game.parked) park(true); else if (!canDrag.isDragging) gsap.set(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0 });
@@ -756,6 +769,7 @@ function skipTo(step) {
    ResizeObserver sur le jardin (rotation, plein écran, barre d'adresse, mise en page) + resize de la fenêtre :
    chaque chose reprend sa pose de repos, recalculée avec la nouvelle échelle. */
 function relayout() {
+  cadre();
   if (cloud && game.phase === 'soleil') placeCloud(cloud, SPOTS.soleil.x);
   game.items.forEach(it => { if (it.done) return; placeItem(it); if (!it.d.isDragging) settle(it, false); });
   if (game.parked && !canDrag.isDragging) park(true);
@@ -800,6 +814,7 @@ Mode.set(Mode.easy);
 if (window.TheaKit) { TheaKit.dock($('.bar .kit')); if (TheaKit.buildIn) TheaKit.buildIn($('.bar')); }
 // la première partie attend les images peintes (décodées, 2,5 s au plus) : rien ne change de dessin en cours de route
 PEINT.ready.then(() => {
+  cadre();
   peindreScene();
   startRound();
   if (hash.get('s')) skipTo(hash.get('s'));

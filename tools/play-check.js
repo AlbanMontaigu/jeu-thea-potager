@@ -12,7 +12,7 @@ const ONLY = arg('--only', 'radis,carotte,tomate,fraise,salade').split(',');
 const SIZE = arg('--size', '1280x800').split('x').map(Number);
 const LAYOUT_ONLY = process.argv.includes('--layout'), EASY_ONLY = process.argv.includes('--easy'), TOL_ONLY = process.argv.includes('--tolerant');
 const FILTERED = process.argv.includes('--only') || process.argv.includes('--size') || process.argv.includes('--aide') || TOL_ONLY;
-const SIZES = [[1280, 800], [768, 1024], [1024, 768], [800, 1280], [1920, 1080], [412, 915]];
+const SIZES = [[1280, 800], [768, 1024], [1024, 768], [800, 1280], [1920, 1080], [412, 915], [412, 780], [384, 780], [360, 740]];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wav': 'audio/wav', '.png': 'image/png', '.webp': 'image/webp' };
 
 let bad = 0, checks = 0;

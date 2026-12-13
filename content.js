@@ -38,7 +38,7 @@ const VEGS = {
   },
   fraise: {
     kind: 'fruit', graine: '#f0c36a', grains: 4, couleur: '#ff3d5a',
-    items: [{ x: 49, y: 44 }, { x: 62, y: 41 }, { x: 75, y: 44 }],
+    items: [{ x: 49, y: 44 }, { x: 62, y: 44 }, { x: 75, y: 44 }],
   },
   salade: {
     kind: 'racine', graine: '#d9cfa8', grains: 5, couleur: '#7cc95a',
