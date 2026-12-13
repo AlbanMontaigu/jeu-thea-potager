@@ -62,9 +62,11 @@ pelle = mix(noise(.16, .55, .25), sweep(180, 90, .12, .25))
 graine = sweep(1800, 2600, .03, .18) + silence(.02)
 # la terre qu'on rebouche : un frottement doux
 terre = noise(.22, .35, .12)
-# l'eau : arrosoir et robinet (bruit filtré qui ondule)
+# l'eau : l'arrosoir qui verse (bruit filtré qui ondule)
 eau = mix(noise(.7, .25, .35), *[silence(random.uniform(0, .6)) + sweep(900, 1400, .05, .12) for _ in range(6)])
-robinet = mix(noise(1.2, .3, .2), sweep(200, 520, 1.2, .12, harm=(1, 2), r=.15))
+# glouglou : l'arrosoir plongé dans le tonneau se remplit (bulles qui remontent : petits « blop » montants)
+glouglou = mix(noise(1.1, .12, .2), *[silence(.08 + i * .16 + random.uniform(0, .05)) + sweep(random.uniform(180, 260), random.uniform(480, 640), .09, .45, harm=(1, 2),
+               shape=lambda t: math.sin(math.pi * t), a=.005, r=.5) for i in range(6)])
 # le nuage qui s'en va, puis la plante qui pousse
 vent = noise(.6, .3, .04)
 pousse = sweep(260, 900, 1.2, .3, harm=(1, 2, 3), shape=lambda t: t ** .7, r=.25, vib=.02)
@@ -78,7 +80,7 @@ for k in range(3):
     croque += noise(.05, .7, .7) + silence(.09)
 couic = sweep(1300, 1900, .12, .3, harm=(1, 2), shape=lambda t: math.sin(math.pi * t)) + silence(.04) + sweep(1500, 2200, .12, .3, harm=(1, 2), shape=lambda t: math.sin(math.pi * t))
 
-for name, s in dict(pop=pop, ding=ding, non=non, pelle=pelle, graine=graine, terre=terre, eau=eau, robinet=robinet,
+for name, s in dict(pop=pop, ding=ding, non=non, pelle=pelle, graine=graine, terre=terre, eau=eau, glouglou=glouglou,
                     vent=vent, pousse=pousse, arrache=arrache, panier=panier, croque=croque, couic=couic).items():
     write(name, s)
 print("sons écrits :", ", ".join(sorted(p.name for p in OUT.glob("*.wav"))))

@@ -11,9 +11,8 @@ const SPOTS = {
   tas:      { x: 34, w: 11 },                        // tas de terre (à gauche de la parcelle)
   parcelle: { x: 42, w: 40, cx: 62 },                // la planche du potager
   trou:     { x: 50, w: 24, prof: 12 },              // le trou creusé à la pelle
-  tonneau:  { x: 98, y: 28, w: 18, h: 22 },          // récupérateur d'eau (plus bas : le soleil ne le touche pas)
-  robinet:  { x: 95, y: 34 },                        // son robinet (bec vers la gauche)
-  garage:   { x: 89, y: 50 },                        // où l'arrosoir se pose pour être rempli (bas-milieu)
+  tonneau:  { x: 98, y: 28, w: 18, h: 22, bord: 30.2 }, // récupérateur d'eau ouvert (bord : avant du bord, l'arrosoir y plonge)
+  garage:   { x: 89, y: 50 },                        // où l'arrosoir plein se pose, à côté du tonneau (bas-milieu)
   soleil:   { x: 106, y: 12, r: 7 },
   chemin:   { x: 22, y: 87, w: 76, h: 11 },          // la frise des étapes, plantée dans la terre en bas du jardin
   herbes:   [43, 57, 80],                            // mauvaises herbes (x au pied), espacées d'au moins 13 unités
@@ -60,7 +59,7 @@ const SETTINGS = {
   rebouche: 1.4,      // distance de frottement pour reboucher (en largeurs de trou)
   arrose: 1.6,        // secondes d'arrosage au-dessus de la parcelle
   capacite: 1.35,     // un arrosoir plein = 1,35 × l'arrosage nécessaire
-  remplir: 1.3,       // secondes pour remplir l'arrosoir au robinet
+  remplir: 1.3,       // secondes sous l'eau pour remplir l'arrosoir plongé dans le tonneau
   pousse: 1.1,        // secondes par stade de pousse (4 stades)
   arrache: 6,         // distance (unités du jardin) à tirer pour arracher / décrocher
   limaceLoin: 10,     // distance (unités du jardin) à emporter la limace pour qu'elle reste loin

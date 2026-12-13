@@ -57,7 +57,10 @@ const srv = http.createServer((req, res) => {
       const bh = parseFloat(fs.backgroundSize.split(' ')[1]), by = parseFloat(fs.backgroundPosition.split(' ')[1]);
       fond = (j.getBoundingClientRect().top + by + solf * bh) - sol;
     }
-    return { phase: g.phase, stage: g.stage, P: [P.x, P.x + P.w], plante, sous, piedB: rel(pied.bottom), piedT: rel(pied.top), items, herbes, limace, fond,
+    // le hérisson peint : le bas de son corps (les pattes) sur la ligne de sol ; l'arrosoir posé plein à côté du tonneau
+    const hc = document.querySelector('#herisson .h-corps image'), her = hc ? R(hc) : null;
+    const can = g.parked && !g.filling ? R(vis(document.querySelector('#arrosoir'))) : null;
+    return { her, can, phase: g.phase, stage: g.stage, P: [P.x, P.x + P.w], plante, sous, piedB: rel(pied.bottom), piedT: rel(pied.top), items, herbes, limace, fond,
       peint: j.classList.contains('peint'), pieces: document.querySelectorAll('#plante *').length };
   });
   function verify(m, L) {
@@ -67,6 +70,9 @@ const srv = http.createServer((req, res) => {
       t(p.b > -1.5 && p.b < 2, `${L} plante ${i} posée sur la terre (bas à ${p.b.toFixed(1)} u)`);
       t(inPlot(p), `${L} plante ${i} dans la parcelle`);
     });
+    if (m.peint) t(!!m.her, `${L} hérisson peint`);
+    if (m.her) t(m.her.b > -.5 && m.her.b < 1.2, `${L} hérisson : les pattes sur le sol (bas à ${m.her.b.toFixed(2)} u)`);
+    if (m.can) t(m.can.b > -1.5 && m.can.b < 2, `${L} arrosoir posé à côté du tonneau : sur le sol (bas à ${m.can.b.toFixed(2)} u)`);
     m.sous.forEach((y, i) => t(Math.abs(y) < .5, `${L} légume enterré ${i} : part de la ligne de sol (${y.toFixed(1)} u)`));
     if (m.pieces) t(m.piedB > 0, `${L} le pied plonge dans la terre (bas à ${m.piedB.toFixed(1)} u)`);
     m.items.forEach((it, i) => {
@@ -135,6 +141,23 @@ const srv = http.createServer((req, res) => {
     const L = `[${size.join('x')} ${imp}]`;
     const { ctx, page, errors } = await open(`v=carotte&s=${imp}`, size);
     await wait(1400);
+    verify(await measure(page), L);
+    await page.setViewportSize({ width: size[1], height: size[0] }); await wait(500);
+    verify(await measure(page), `${L} après rotation`);
+    t(!errors.length, `${L} aucune erreur JS ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+
+  /* 4. l'arrosoir plongé dans le tonneau ressort plein et se pose sur le sol, avant et après rotation */
+  for (const size of SIZES) {
+    const L = `[${size.join('x')} arrosoir]`;
+    const { ctx, page, errors } = await open('v=carotte&s=arrose', size);
+    await wait(500);
+    const a = await page.evaluate(() => { const r = arrosoirEl.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: svgPt(107, 27) }; });
+    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.t.x, a.t.y, { steps: 10 }); await page.mouse.up();
+    const ok = await page.waitForFunction(() => __potager.game.parked && !__potager.game.filling, null, { timeout: 5000 }).then(() => true, () => false);
+    t(ok, `${L} rempli dans le tonneau`);
+    await wait(500);
     verify(await measure(page), L);
     await page.setViewportSize({ width: size[1], height: size[0] }); await wait(500);
     verify(await measure(page), `${L} après rotation`);

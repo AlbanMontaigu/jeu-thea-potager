@@ -1,7 +1,7 @@
 // Scénario de mesure pour ../jeux-thea/tools/perf-check.js (FRAMEWORK § 17) :
 //   node ../jeux-thea/tools/perf-check.js . 2>&1 | tail -30
 // repos en jeu (anneau de cible, clignement) → creuser à la pelle → semer (sachet tenu au-dessus du trou)
-// → reboucher (frotter) → arrosoir au robinet puis arroser → limace qui grignote (repos) → nuage chassé, ça pousse
+// → reboucher (frotter) → arrosoir plongé dans le tonneau (glouglou) puis arroser → limace qui grignote (repos) → nuage chassé, ça pousse
 // → récolte (tirer, panier) → aide 👆 (voile + main). Gestes réels, souris pas à pas (h.wait entre les pas : horloge figée en --shots).
 const P = (page, x, y) => page.evaluate(([x, y]) => svgPt(x, y), [x, y]);
 const C = (page, s) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, s);
@@ -34,9 +34,8 @@ module.exports = {
       await up(h); await ensure(page, h, 'arrose');
     } },
     { name: 'arrose', ms: 600, run: async (page, h) => {
-      await down(h, await C(page, '#arrosoir')); await move(h, await P(page, 92, 44), 12); await up(h); await h.wait(500);
-      const rb = await P(page, 94, 28); await page.mouse.click(rb.x, rb.y);
-      for (let k = 0; k < 30 && !(await page.evaluate(() => __potager.game.water > 1.3 && !__potager.game.filling)); k++) await h.wait(100);
+      await down(h, await C(page, '#arrosoir')); await move(h, await P(page, 107, 27), 12); await up(h);
+      for (let k = 0; k < 40 && !(await page.evaluate(() => __potager.game.water > 1.3 && !__potager.game.filling)); k++) await h.wait(100);
       await down(h, await C(page, '#arrosoir')); await move(h, await P(page, 70, 36), 12);
       for (let k = 0; k < 50 && await phase(page) === 'arrose'; k++) await h.wait(100);
       await up(h);

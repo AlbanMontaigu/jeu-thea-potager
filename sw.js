@@ -1,13 +1,13 @@
 /* Mode hors ligne : garde tous les fichiers du jeu en cache.
    VERSION suit le numéro de build : écrite par jeux-thea/tools/build.py, jamais à la main. */
-const VERSION = 'potager-20261213-1335-40e21d';
+const VERSION = 'potager-20261213-1413-95d120';
 const FILES = [
   './', './index.html', './style.css', './content.js', './peint.js', './art.js', './gestes.js', './game.js', './thea-kit.js',
   './vendor/gsap.min.js', './vendor/Draggable.min.js', './vendor/MotionPathPlugin.min.js', './vendor/howler.core.min.js', './vendor/confetti.browser.js',
   './sounds/pop.wav', './sounds/ding.wav', './sounds/non.wav', './sounds/pelle.wav', './sounds/graine.wav', './sounds/terre.wav',
-  './sounds/eau.wav', './sounds/robinet.wav', './sounds/vent.wav', './sounds/pousse.wav', './sounds/arrache.wav', './sounds/panier.wav',
+  './sounds/eau.wav', './sounds/glouglou.wav', './sounds/vent.wav', './sounds/pousse.wav', './sounds/arrache.wav', './sounds/panier.wav',
   './sounds/croque.wav', './sounds/couic.wav',
-  './art/radis.webp', './art/carotte.webp', './art/tomate.webp', './art/fraise.webp', './art/salade.webp', './art/pelle.webp', './art/sachet.webp', './art/arrosoir.webp', './art/panier.webp', './art/nuage.webp', './art/limace.webp', './art/herbe.webp', './art/germe.webp', './art/fanes-radis.webp', './art/fanes-carotte.webp', './art/salade-jeune.webp', './art/tomate-jeune.webp', './art/tomate-fleurs.webp', './art/tomate-pied.webp', './art/fraise-pied.webp', './art/fraise-fleurs.webp', './art/tas.webp', './art/motte.webp', './art/tonneau.webp', './art/fond-l.webp', './art/fond-p.webp',
+  './art/radis.webp', './art/carotte.webp', './art/tomate.webp', './art/fraise.webp', './art/salade.webp', './art/pelle.webp', './art/sachet.webp', './art/arrosoir.webp', './art/panier.webp', './art/nuage.webp', './art/limace.webp', './art/herbe.webp', './art/germe.webp', './art/fanes-radis.webp', './art/fanes-carotte.webp', './art/salade-jeune.webp', './art/tomate-jeune.webp', './art/tomate-fleurs.webp', './art/tomate-pied.webp', './art/fraise-pied.webp', './art/fraise-fleurs.webp', './art/tas.webp', './art/motte.webp', './art/tonneau.webp', './art/herisson-corps.webp', './art/herisson-tete.webp', './art/herisson-dort.webp', './art/herisson-croque.webp', './art/fond-l.webp', './art/fond-p.webp',
   './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

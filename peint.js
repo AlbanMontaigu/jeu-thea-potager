@@ -3,7 +3,7 @@
    Le dessin SVG d'art.js reste le repli : PEINT.at / PEINT.box ne renvoient une <image> que si le fichier est chargé et décodé.
    Recette : art-src/*.txt (gitignoré) → tools/gemini-img.py → tools/peint.py (détourage, webp, table des tailles ci-dessous). */
 // TAILLES:DEBUT
-const PEINT_TAILLES = {"radis":[283,420], "carotte":[169,420], "tomate":[352,344], "fraise":[256,348], "salade":[371,420], "pelle":[348,420], "sachet":[308,412], "arrosoir":[420,341], "panier":[368,420], "nuage":[420,253], "limace":[356,260], "herbe":[326,420], "germe":[188,180], "fanes-radis":[384,336], "fanes-carotte":[336,368], "salade-jeune":[356,272], "tomate-jeune":[376,440], "tomate-fleurs":[346,520], "tomate-pied":[346,520], "fraise-pied":[448,364], "fraise-fleurs":[436,372], "tas":[520,228], "motte":[268,160], "tonneau":[384,520], "fond-l":[2560,1086,0.5253], "fond-p":[1600,2385,0.504]};
+const PEINT_TAILLES = {"radis":[283,420], "carotte":[169,420], "tomate":[352,344], "fraise":[256,348], "salade":[371,420], "pelle":[348,420], "sachet":[308,412], "arrosoir":[420,341], "panier":[368,420], "nuage":[420,253], "limace":[356,260], "herbe":[326,420], "germe":[188,180], "fanes-radis":[384,336], "fanes-carotte":[336,368], "salade-jeune":[356,272], "tomate-jeune":[376,440], "tomate-fleurs":[346,520], "tomate-pied":[346,520], "fraise-pied":[448,364], "fraise-fleurs":[436,372], "tas":[520,228], "motte":[268,160], "tonneau":[384,520], "herisson-corps":[480,424], "herisson-tete":[480,476], "herisson-dort":[475,480], "herisson-croque":[473,480], "fond-l":[2560,1086,0.5253], "fond-p":[1600,2385,0.504]};
 // TAILLES:FIN
 const PEINT = {
   ok: {},

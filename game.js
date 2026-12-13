@@ -1,6 +1,6 @@
 /* ====== Le potager de Théa : moteur ======
    Une partie = un légume, du sachet au panier : creuser à la pelle → verser les graines → reboucher au doigt →
-   remplir l'arrosoir au robinet du tonneau et arroser → chasser le nuage → la plante pousse (sol en coupe) → récolter
+   plonger l'arrosoir dans le tonneau et arroser → chasser le nuage → la plante pousse (sol en coupe) → récolter
    (tirer la racine vers le haut, ou décrocher le fruit) et tout mettre dans le panier → fête, puis partie suivante.
    Le hérisson montre dans sa bulle le légume, puis ce qu'il faut faire. Mauvais outil : il dit non de la tête, l'outil revient.
    Jamais de « faux ». Contenu : content.js ; dessins : art.js ; briques : gestes.js. */
@@ -10,7 +10,7 @@ const pelleEl = $('#pelle'), sachetEl = $('#sachet'), arrosoirEl = $('#arrosoir'
 scene.innerHTML = SCENE();
 const herisson = sid('herisson'), bulle = sid('bulle'), bulleIn = sid('bulle-in'), trou = sid('trou'), tas = sid('tas'),
   rebouchePath = sid('rebouche'), grainesG = sid('graines'), planteG = sid('plante'), mouille = sid('mouille'),
-  jet = sid('jet'), robinetHit = sid('robinet-hit'), parcelleHit = sid('parcelle-hit'), soleil = sid('soleil'), tonneau = sid('tonneau'),
+  parcelleHit = sid('parcelle-hit'), soleil = sid('soleil'), tonneau = sid('tonneau'),
   cheminG = sid('chemin'), cible = sid('cible'), anneau = $('.anneau', sid('cible'));
 
 /* ====== État ====== */
@@ -75,18 +75,18 @@ function drawChemin() {
 // une tape sur la pastille en cours : la main montre le geste
 cheminG.addEventListener('click', e => { if (e.target.closest('.etape.encours')) showHelp(true); });
 
-/* ====== L'anneau en pointillés : où agir (la parcelle, la place sous le robinet, le robinet) ====== */
+/* ====== L'anneau en pointillés : où agir (la parcelle, le haut du tonneau) ====== */
 // les pointillés avancent à pas (≈ 13 pas/s, comme des fourmis) : chaque pas repeint le jardin, 60 fois/s c'était trop pour la tablette (FRAMEWORK § 17) ;
 // arrêtés quand l'anneau est caché
 const fourmis = gsap.to(anneau, { attr: { 'stroke-dashoffset': -7.6 }, duration: 1.2, repeat: -1, ease: 'steps(16)', paused: true });
 function updateTarget() {
-  const P = SPOTS.parcelle, R = SPOTS.robinet, G = SPOTS.garage;
+  const P = SPOTS.parcelle, T = SPOTS.tonneau;
   let b = null;
   if (['creuse', 'seme', 'rebouche'].includes(game.phase)) b = [P.x - 2, SOL - 12, P.w + 4, 17];
   else if (game.phase === 'arrose') {
     if (game.filling) b = null;
-    else if (game.water < .2) b = game.parked ? [R.x - 7.5, R.y - 8, 13, 12] : [G.x - 7.5, SOL - 16, 15, 16.4];
-    else if (!game.parked) b = [P.x - 2, SOL - 12, P.w + 4, 17];
+    else if (game.water < .2) b = [T.x - 1.5, T.y - 4.5, T.w + 3, 10];   // le haut du tonneau : y plonger l'arrosoir
+    else b = [P.x - 2, SOL - 12, P.w + 4, 17];
   }
   if (!b) return gsap.to(cible, { opacity: 0, duration: .2, overwrite: true, onComplete: () => fourmis.pause() });
   fourmis.play();
@@ -102,7 +102,22 @@ function non(node) {
 function happy() {
   Scope.run(() => gsap.fromTo($('.h-corps', herisson), { y: 0 }, { keyframes: { y: [0, -5, 0, -3, 0] }, duration: .7, ease: 'power1.inOut' }));
 }
-gsap.to({}, { duration: 3.2, repeat: -1, onRepeat: () => { const o = $('.h-oeil', herisson); if (o) gsap.fromTo(o, { scaleY: 1 }, { scaleY: .1, duration: .08, yoyo: true, repeat: 1, transformOrigin: '50% 50%' }); } });
+/* hérisson peint : une tête par expression, on montre l'une ou l'autre (opacité, aucun repeint coûteux) */
+const tetes = () => ({ o: $('.t-ouvert', herisson), d: $('.t-dort', herisson), c: $('.t-croque', herisson) });
+function tete(k) { const t = tetes(); if (!t.o) return false; gsap.set(t.o, { opacity: k === 'o' ? 1 : 0 }); gsap.set(t.d, { opacity: k === 'd' ? 1 : 0 }); gsap.set(t.c, { opacity: k === 'c' ? 1 : 0 }); return true; }
+function cligne() {
+  if (game.phase === 'fete') return;
+  if (tetes().o) { tete('d'); gsap.delayedCall(.14, () => game.phase !== 'fete' && tete('o')); return; }
+  const o = $('.h-oeil', herisson); if (o) gsap.fromTo(o, { scaleY: 1 }, { scaleY: .1, duration: .08, yoyo: true, repeat: 1, transformOrigin: '50% 50%' });
+}
+gsap.to({}, { duration: 3.2, repeat: -1, onRepeat: cligne });
+/* croquer : bouche ouverte / fermée trois fois (peint), ou la bouche dessinée */
+function croque() {
+  sound('croque');
+  if (tetes().o) { Scope.run(() => gsap.timeline().call(tete, ['c']).call(tete, ['o'], .13).call(tete, ['c'], .26).call(tete, ['o'], .39).call(tete, ['c'], .52).call(tete, ['o'], .7)); return; }
+  const bouche = $('.h-bouche', herisson);
+  bouche.innerHTML = FACE.mange(); later(.5, () => { bouche.innerHTML = FACE.content(); });
+}
 
 /* ====== L'étagère ====== */
 const drawTools = () => {
@@ -137,8 +152,7 @@ function helpTarget() {
     case 'seme': return { node: sachetEl, to: plot };
     case 'rebouche': return { node: parcelleHit, to: svgPt(SPOTS.trou.x + SPOTS.trou.w, SOL), from: svgPt(SPOTS.trou.x, SOL), rub: true };
     case 'arrose':
-      if (game.water < .2 && game.parked) return { node: robinetHit, to: svgPt(SPOTS.robinet.x, SPOTS.robinet.y) };
-      if (game.water < .2) return { node: arrosoirEl, to: svgPt(SPOTS.garage.x, SOL - 6) };
+      if (game.water < .2) return { node: arrosoirEl, to: svgPt(SPOTS.tonneau.x + SPOTS.tonneau.w / 2, SPOTS.tonneau.bord - 2) };
       return { node: arrosoirEl, to: svgPt(SPOTS.parcelle.cx + 6, SOL - 14) };
     case 'soleil': return cloud ? { node: cloud, to: svgPt(140, SPOTS.soleil.y) } : null;
     case 'desherbe': { const w = weeds.find(w => !w.out); return w ? { node: w.node, to: { x: centerOf(w.node).x, y: centerOf(w.node).y - vm(14) } } : null; }
@@ -159,7 +173,6 @@ function showHelp(withHand) {
   if (window.TheaKit && TheaKit.show) {
     if (TheaKit.showing()) return;   // déjà affichée (askHelp se relance toutes les 4 s)
     const node = t.node instanceof Element ? t.node : null, pt = p => p && { x: p.x, y: p.y, w: 0, h: 0 };
-    if (node === robinetHit) return TheaKit.show({ on: [node], tap: node, pad: 1.5 });
     return TheaKit.show({ on: [node || pt(t.from), pt(t.to)].filter(Boolean), from: t.from ? pt(t.from) : node, to: pt(t.to), pad: 1.5, min: 10 });
   }
   ghost(t.from || centerOf(t.node), t.to, { rub: !!t.rub });
@@ -318,43 +331,69 @@ Draggable.create(rubProxy, {
   },
 });
 
-/* ====== 4. Remplir l'arrosoir au robinet, puis arroser ====== */
+/* ====== 4. Remplir l'arrosoir : le plonger dans le tonneau (glouglou, il ressort plein), puis arroser ======
+   13/12/2026 : le robinet (moche, et « poser dessous puis taper » trop compliqué à 3 ans) est retiré. On glisse l'arrosoir
+   dans le tonneau d'eau de pluie, il plonge (le bord avant du tonneau cache ce qui est sous l'eau), des bulles remontent,
+   il ressort plein, s'égoutte et se pose à côté du tonneau. Lâché près du tonneau : il y va tout seul. */
 function canSize() { return arrosoirEl.getBoundingClientRect().width / (gsap.getProperty(arrosoirEl, 'scale') || 1); }
-/* pose de l'arrosoir sous le robinet (transform en pixels, recalculée à chaque fois : l'écran a pu tourner) */
-function parkPose() {
-  const s = 13 * U() / canSize();
+/* transform (pixels) qui pose l'arrosoir centré en x, le bas de sa case en bas, large de w (unités du jardin) */
+function canPose(x, bas, w) {
+  const s = w * U() / canSize();
   const x0 = gsap.getProperty(arrosoirEl, 'x'), y0 = gsap.getProperty(arrosoirEl, 'y');
   const c = centerOf(arrosoirEl), nat = { x: c.x - x0, y: c.y - y0 };
-  const g = svgPt(SPOTS.garage.x, SOL), h = canSize() * s;
+  const g = svgPt(x, bas), h = canSize() * s;
   return { x: g.x - nat.x, y: g.y - h / 2 - nat.y, scale: s, rotation: 0 };
 }
+/* posé plein à côté du tonneau (recalculé à chaque fois : l'écran a pu tourner) */
+const parkPose = () => canPose(SPOTS.garage.x, SOL, 13);
 function park(instant = false) {
   game.parked = true;
   stopHop(arrosoirEl);
   const to = parkPose();
   if (instant) gsap.set(arrosoirEl, to); else gsap.to(arrosoirEl, { ...to, duration: .35, ease: 'power2.out' });
-  bump(robinetHit.parentNode);
   armHelp(); updateTarget();
 }
 function unpark() { game.parked = false; updateTarget(); }
-function fillCan() {
-  if (game.filling) return;
-  if (!game.parked) {   // pas d'arrosoir dessous : une goutte tombe, l'arrosoir de l'étagère sautille
-    const p = svgPt(SPOTS.robinet.x - 3.6, SPOTS.robinet.y + 4);
-    fly(DROP(), p, { x: p.x, y: svgPt(0, SOL).y }, { size: 2.4, dur: .4, fall: true });
-    return bump(arrosoirEl);
-  }
-  if (game.water >= SETTINGS.capacite - .01) return bump(arrosoirEl);
-  game.filling = true; canDrag.disable(); updateTarget();
-  sound('robinet');
-  Scope.run(() => gsap.timeline({ onComplete: Scope.bind(() => { game.filling = false; canDrag.enable(); pop(arrosoirEl); refreshBubble(); armHelp(); }) })
-    .to($('.poignee', robinetHit.parentNode), { rotation: 90, svgOrigin: `${SPOTS.robinet.x - .6} ${SPOTS.robinet.y - 1}`, duration: .2 })
-    .to(jet, { opacity: 1, duration: .1 })
-    .to(game, { water: SETTINGS.capacite, duration: SETTINGS.remplir, ease: 'none', onUpdate: drawCan })
-    .to(jet, { opacity: 0, duration: .1 })
-    .to($('.poignee', robinetHit.parentNode), { rotation: 0, svgOrigin: `${SPOTS.robinet.x - .6} ${SPOTS.robinet.y - 1}`, duration: .2 }));
+/* ce qui passe sous le bord avant du tonneau est caché (clip-path de la case de l'arrosoir, droit pendant la plongée) */
+function clipCan() {
+  const r = arrosoirEl.getBoundingClientRect(), s = gsap.getProperty(arrosoirEl, 'scale') || 1;
+  const hid = Math.max(0, r.bottom - svgPt(0, SPOTS.tonneau.bord).y) / s;
+  arrosoirEl.style.clipPath = hid > .5 ? `inset(-50% -50% ${hid.toFixed(1)}px -50%)` : '';
 }
-robinetHit.addEventListener('click', () => { fillCan(); armHelp(); });
+/* des bulles remontent à la surface de l'eau (transform + opacité seulement) */
+function bulles(n = 2) {
+  const T = SPOTS.tonneau, cx = T.x + T.w / 2;
+  for (let k = 0; k < n; k++) {
+    const p = svgPt(cx + rand(-4, 4), T.bord - .6), u = U(), b = el('div', 'flyer', BUBBLE()); fx.appendChild(b);
+    b.style.width = b.style.height = (rand(1.2, 2.2) * u) + 'px';
+    Scope.run(() => gsap.timeline({ onComplete: () => b.remove() })
+      .set(b, { x: p.x, y: p.y, xPercent: -50, yPercent: -50, scale: .4, opacity: .95 })
+      .to(b, { y: p.y - rand(3, 6) * u, x: p.x + rand(-1, 1) * u, scale: 1.1, duration: rand(.4, .6), ease: 'power1.out' })
+      .to(b, { scale: 1.5, opacity: 0, duration: .12 }));
+  }
+}
+function dunk() {
+  if (game.filling) return;
+  if (game.water >= SETTINGS.capacite - .01) return bump(arrosoirEl);
+  const T = SPOTS.tonneau, cx = T.x + T.w / 2;
+  game.filling = true; game.parked = false; stopHop(arrosoirEl); canDrag.disable(); updateTarget();
+  const haut = canPose(cx, T.bord - 2.5, 13), bas = canPose(cx, T.bord + 4, 13);
+  Scope.run(() => {
+    const tl = gsap.timeline({ onComplete: Scope.bind(() => {
+      arrosoirEl.style.clipPath = '';
+      const b = arrosoirEl.getBoundingClientRect();   // il s'égoutte au-dessus du tonneau
+      for (let k = 0; k < 3; k++) fly(DROP(), { x: b.left + b.width * rand(.3, .7), y: b.bottom - b.height * .12 }, { x: b.left + b.width * rand(.3, .7), y: svgPt(0, T.bord).y }, { size: 1.8, dur: .3, fall: true });
+      game.filling = false; canDrag.enable(); park(); pop(arrosoirEl); refreshBubble();
+    }) });
+    tl.to(arrosoirEl, { ...haut, duration: .3, ease: 'power2.out' })
+      .to(arrosoirEl, { y: bas.y, duration: .32, ease: 'power2.in', onUpdate: clipCan })
+      .call(() => { sound('glouglou'); const p = svgPt(cx, T.bord); burst(p.x, p.y, () => DROP(), 6, 2); })
+      .to(game, { water: SETTINGS.capacite, duration: SETTINGS.remplir, ease: 'none', onUpdate: drawCan }, '>')
+      .to(arrosoirEl, { y: bas.y - .8 * U(), duration: SETTINGS.remplir / 6, ease: 'sine.inOut', yoyo: true, repeat: 5, onUpdate: clipCan }, '<');
+    for (let k = 0; k < 7; k++) tl.call(bulles, [2], `<+=${k ? SETTINGS.remplir / 7 : 0}`);
+    tl.to(arrosoirEl, { y: haut.y - 1.5 * U(), duration: .35, ease: 'power2.out', onUpdate: clipCan }, '>');
+  });
+}
 
 let waterCall = null;
 function waterTick() {
@@ -377,37 +416,39 @@ function waterTick() {
 function startWater() { if (!waterCall && game.wet < 1) { waterCall = gsap.to({}, { duration: .12, repeat: -1, onRepeat: waterTick }); gsap.to(arrosoirEl, { rotation: -35, duration: .2 }); } }
 function stopWater() { if (waterCall) { waterCall.kill(); waterCall = null; } gsap.to(arrosoirEl, { rotation: 0, duration: .2 }); }
 const canHome = () => { unpark(); gsap.to(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0, duration: .45, ease: 'back.out(1.4)' }); };
-// aimant du tonneau (tolérant) : tout le coin à droite de la parcelle, du haut du tonneau à un peu sous le sol
+// aimant du tonneau (tolérant) : tout le coin à droite de la parcelle, de bien au-dessus du tonneau à un peu sous le sol
 const overBarrel = d => { const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle, T = SPOTS.tonneau;
-  return hitTest(d.pointerX, d.pointerY, tonneau, vm(8)) || u.x > P.x + P.w + 1 && u.x < T.x + T.w + 8 && u.y > T.y - 10 && u.y < SOL + 14; };
+  return hitTest(d.pointerX, d.pointerY, tonneau, vm(8)) || u.x > P.x + P.w + 1 && u.x < T.x + T.w + 8 && u.y > T.y - 14 && u.y < SOL + 14; };
 // au-dessus de la parcelle pour arroser (tolérant)
 const overWater = d => { const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle; return u.x > P.x - 10 && u.x < P.x + P.w + 12 && u.y < SOL + 2 && u.y > SOL - 55; };
 let refusedThisDrag = false;
 const canDrag = toolDrag(arrosoirEl, {
   onPress() { refusedThisDrag = false; if (game.parked) gsap.killTweensOf(arrosoirEl, 'scale'); },
-  onStart() { if (game.parked) { unpark(); gsap.to(arrosoirEl, { scale: 1.05, duration: .15 }); } },   // pris sous le robinet (une tape ne le décroche pas)
+  onStart() { if (game.parked) { unpark(); gsap.to(arrosoirEl, { scale: 1.05, duration: .15 }); } },   // repris à côté du tonneau (une tape ne le décroche pas)
   onMove(d) {
     if (!overWater(d)) return stopWater();
     if (game.phase === 'arrose' && game.water > 0) return startWater();
     stopWater();
     if (!refusedThisDrag && game.water > 0 && ['creuse', 'seme', 'rebouche'].includes(game.phase)) { refusedThisDrag = true; non(); }
-    if (!refusedThisDrag && game.phase === 'arrose' && game.water <= 0) { refusedThisDrag = true; bump(robinetHit.parentNode); refreshBubble(); }
+    if (!refusedThisDrag && game.phase === 'arrose' && game.water <= 0) { refusedThisDrag = true; bump(tonneau); refreshBubble(); }
   },
   onDrop(d) {
     stopWater();
-    if (overBarrel(d) && game.water < SETTINGS.capacite - .01) { park(); return true; }
+    if (overBarrel(d) && game.water < SETTINGS.capacite - .01) { dunk(); return true; }
     // aidé : lâché plein au-dessus de la parcelle, il reste penché et finit d'arroser, puis rentre
     if (overWater(d) && game.phase === 'arrose' && game.water > 0 && game.wet < 1) { startWater(); return true; }
     if (game.phase === 'arrose') essai();
     unpark(); return false;
   },
   onTap() {
-    if (game.parked) {   // posé sous le robinet : une tape ne le décroche pas (il garde sa taille) ; vide, c'est le robinet qu'il faut taper
+    if (game.filling) return;
+    if (game.parked) {   // posé plein à côté du tonneau : une tape ne le décroche pas (il garde sa taille)
       const pose = parkPose(); gsap.to(arrosoirEl, { scale: pose.scale, duration: .15 });
-      if (!Mode.easy) return game.water < .2 ? bump(robinetHit.parentNode) : hop(arrosoirEl, svgPt(SPOTS.parcelle.cx, SOL - 12), pose);
+      if (!Mode.easy) return hop(arrosoirEl, svgPt(SPOTS.parcelle.cx, SOL - 12), pose);
     }
-    if (!Mode.easy) return hop(arrosoirEl, game.water < .2 ? svgPt(SPOTS.garage.x, SOL - 6) : svgPt(SPOTS.parcelle.cx, SOL - 12));
-    if (game.water < .2) { park(); later(.45, fillCan); return; }
+    const T = SPOTS.tonneau;
+    if (!Mode.easy) return hop(arrosoirEl, game.water < .2 ? svgPt(T.x + T.w / 2, T.bord - 4) : svgPt(SPOTS.parcelle.cx, SOL - 12));
+    if (game.water < .2) return dunk();
     if (game.phase !== 'arrose') return non(arrosoirEl);
     const c = centerOf(arrosoirEl), t = svgPt(SPOTS.parcelle.cx + 8, SOL - 14);
     Scope.run(() => gsap.to(arrosoirEl, { x: `+=${t.x - c.x}`, y: `+=${t.y - c.y}`, scale: 1, duration: .5, onComplete: Scope.bind(startWater) }));
@@ -659,9 +700,8 @@ function fete() {
   bulleIn.innerHTML = STEP_ICON.legume(game.veg);
   party(); sound('ding'); happy();
   later(.8, () => {
-    const bouche = $('.h-bouche', herisson);
-    bouche.innerHTML = FACE.mange(); sound('croque');
-    later(.5, () => { bouche.innerHTML = FACE.content(); sound('couic'); happy(); });
+    croque();
+    later(.75, () => { sound('couic'); happy(); });
   });
   later(1.6, () => {
     game.panier = []; panierEl.innerHTML = TOOL.panier([]); pop(panierEl);
@@ -688,8 +728,9 @@ function startRound() {
   Object.assign(game, { depth: 0, coups: 0, seeds: 0, fill: 0, wet: 0, stage: 0, items: [], panier: [], refus: 0, filling: false });
   trou.setAttribute('d', ''); setHeap(0); rebouchePath.setAttribute('d', '');
   grainesG.innerHTML = ''; planteG.innerHTML = ''; gsap.set(mouille, { opacity: 0 }); gsap.set(soleil, { opacity: 1 });
-  $('.h-bouche', herisson).innerHTML = FACE.content();
-  if (game.parked) park(true);
+  if (!tete('o')) $('.h-bouche', herisson).innerHTML = FACE.content();
+  arrosoirEl.style.clipPath = ''; canDrag.enable();   // une plongée coupée par le changement de partie
+  if (game.parked) park(true); else if (!canDrag.isDragging) gsap.set(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0 });
   drawTools();
   game.phase = 'creuse';
   drawChemin(); updateTarget();
@@ -747,6 +788,7 @@ function peindreScene() {
   const im = new Image(); im.src = `art/fond-${k}.webp`;
   im.decode().then(() => { jardinEl.classList.add('peint'); fitFond(); }, () => {});
   new Image().src = `art/fond-${k === 'l' ? 'p' : 'l'}.webp`;   // l'autre orientation, prête pour la rotation
+  if (herissonPeint()) herisson.innerHTML = HERISSON_PEINT();
   if (PEINT.ok.tonneau) $('#tonneau-corps', scene).innerHTML = `<ellipse cx="${SPOTS.tonneau.x + SPOTS.tonneau.w / 2}" cy="${SOL + .4}" rx="${SPOTS.tonneau.w / 2 + 1}" ry="1.2" fill="#3b2414" opacity=".22"/>` + TONNEAU_PEINT();
 }
 

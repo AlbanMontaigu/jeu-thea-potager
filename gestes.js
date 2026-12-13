@@ -120,7 +120,7 @@ function overPlot(px, py, { top = 22, bottom = 14, side = 8 } = {}) {
    Il se glisse ; lâché ailleurs, il revient à sa place sans punition. Une tape : onTap (mode facile = fait le geste,
    sinon l'outil saute vers sa cible pour montrer où aller). onStart(d) au début du glisser, onMove(d) pendant, onDrop(d) au lâcher
    (renvoie true s'il ne doit pas revenir à sa place). L'outil prend le doigt sur toute sa case (.outil::before, qui le suit
-   quand il est posé ailleurs, ex. l'arrosoir sous le robinet), et le glisser démarre au moindre mouvement (4 px). */
+   quand il est posé ailleurs, ex. l'arrosoir posé à côté du tonneau), et le glisser démarre au moindre mouvement (4 px). */
 function toolDrag(node, { onMove = () => {}, onDrop = () => false, onTap = () => {}, onPress = () => {}, onStart = () => {} }) {
   const back = () => gsap.to(node, { x: 0, y: 0, scale: 1, rotation: 0, duration: .4, ease: 'back.out(1.6)' });
   const d = Draggable.create(node, {

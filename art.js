@@ -100,7 +100,7 @@ function SCENE() {
   </g>
   <g id="tas"></g>
   <g id="cible" opacity="0"><rect class="anneau" x="0" y="0" width="1" height="1" rx="3" fill="none" stroke="#fff" stroke-width=".9" stroke-dasharray="2.2 1.6" stroke-linecap="round"/></g>
-  <ellipse cx="${SPOTS.herisson.x}" cy="${SOL + .6}" rx="11" ry="1.6" fill="#000" opacity=".15"/>
+  <ellipse cx="${SPOTS.herisson.x - 1}" cy="${SOL + .5}" rx="10.5" ry="1.3" fill="#3b2414" opacity=".22"/>
   <g id="herisson" transform="translate(${SPOTS.herisson.x} ${SPOTS.herisson.y})">${HERISSON()}</g>
   <g id="bulle" opacity="0">
     <path d="M${SPOTS.bulle.x + 3} ${SPOTS.bulle.y} h${SPOTS.bulle.w - 6} q3 0 3 3 v${SPOTS.bulle.h - 6} q0 3 -3 3 h-${SPOTS.bulle.w / 2 - 5} l-3 4.5 l-1 -4.5 h-${SPOTS.bulle.w / 2 - 5} q-3 0 -3 -3 v-${SPOTS.bulle.h - 6} q0 -3 3 -3z"
@@ -118,15 +118,6 @@ function SCENE() {
     <ellipse cx="${T.x + T.w / 2}" cy="${T.y + .9}" rx="${T.w / 2 - 1.4}" ry="1.3" fill="url(#g-eau)"/>
     <circle cx="${T.x + 13}" cy="${SOL - 14}" r="2.2" fill="#3a9be0" opacity=".9"/><circle cx="${T.x + 12.4}" cy="${SOL - 14.6}" r=".6" fill="#fff"/>
   </g></g>
-  <g id="jet" opacity="0"><path d="M${SPOTS.robinet.x - 3.6} ${SPOTS.robinet.y + 3.4} v4" stroke="#5ab8f0" stroke-width="1.4" stroke-linecap="round"/></g>
-  <g id="robinet">
-    <rect x="${SPOTS.robinet.x - 4}" y="${SPOTS.robinet.y - 1}" width="${T.x - SPOTS.robinet.x + 6}" height="2.2" rx="1" fill="#d6a531"/>
-    <rect x="${SPOTS.robinet.x - 4.4}" y="${SPOTS.robinet.y - 1}" width="1.8" height="4.4" rx=".8" fill="#d6a531"/>
-    <g class="poignee" transform="translate(${SPOTS.robinet.x - .6} ${SPOTS.robinet.y - 1})">
-      <rect x="-.6" y="-3" width="1.2" height="3" fill="#b8892a"/><rect x="-2.6" y="-4" width="5.2" height="1.6" rx=".8" fill="#e05a4f"/>
-    </g>
-    <circle id="robinet-hit" cx="${SPOTS.robinet.x - 1}" cy="${SPOTS.robinet.y - 1.2}" r="7.7" fill="transparent"/>
-  </g>
   <g id="chemin"></g>
   <rect id="parcelle-hit" x="${P.x - 2}" y="${SOL - 14}" width="${P.w + 4}" height="30" fill="transparent"/>`;
 }
@@ -162,7 +153,7 @@ function HEAP_SVG(h) {
   const T = SPOTS.tas; if (h <= 0.01) return '';
   return PEINT.at('tas', T.x + T.w / 2, SOL + .6, 6.2 * (.35 + .65 * h)) || `<path id="tas-path" d="${HEAP(h)}" fill="${C.meuble}"/>`;
 }
-/* le tonneau peint (sans robinet : le robinet reste dessiné, il bouge) */
+/* le tonneau peint, ouvert, plein d'eau de pluie : on y plonge l'arrosoir */
 const TONNEAU_PEINT = () => PEINT.at('tonneau', SPOTS.tonneau.x + SPOTS.tonneau.w / 2, SOL + .5, 23.5);
 function HEAP(h) {
   const T = SPOTS.tas; if (h <= 0.01) return '';
@@ -170,7 +161,18 @@ function HEAP(h) {
   return `M${T.x} ${SOL + .4} Q${T.x + T.w / 2} ${y} ${T.x + T.w} ${SOL + .4}Z`;
 }
 
-/* ---------------- Le hérisson jardinier (repère : pieds au point (0,0), regarde à droite) ---------------- */
+/* ---------------- Le hérisson jardinier (repère : pieds au point (0,0), regarde à droite) ----------------
+   Peint (Gemini, planche-c) en morceaux pour garder ses expressions : le corps sans tête, et par-dessus la tête
+   (yeux ouverts / fermés pour le clignement / bouche ouverte pour croquer), qui tourne pour dire non.
+   Mesures en pixels de la planche (k = unités par pixel), têtes calées sur le haut du chapeau et le bout du nez. */
+const HERISSON_PEINT = () => {
+  const k = .02, x0 = -12.5, top = -840 * k, im = (n, x, y, w, h, cls = '', extra = '') =>
+    `<image href="art/${n}.webp" class="${cls}" x="${(x0 + x * k).toFixed(2)}" y="${(top + y * k).toFixed(2)}" width="${(w * k).toFixed(2)}" height="${(h * k).toFixed(2)}" ${extra}/>`;
+  return `<g class="h-corps">${im('herisson-corps', 0, 0, 954, 840)}
+    <g class="h-tete">${im('herisson-tete', 553, -103, 686, 679, 't-ouvert')}${im('herisson-dort', 576, -103, 663, 672, 't-dort', 'opacity="0"')}${im('herisson-croque', 575, -103, 664, 673, 't-croque', 'opacity="0"')}
+      <g class="h-bouche"></g></g></g>`;
+};
+const herissonPeint = () => ['herisson-corps', 'herisson-tete', 'herisson-dort', 'herisson-croque'].every(n => PEINT.ok[n]);
 function HERISSON() {
   const piquants = Array.from({ length: 9 }, (_, i) => {
     const a = Math.PI * (1.05 + i * 0.1), x = -1 + Math.cos(a) * 10.5, y = -6 + Math.sin(a) * 7.5;
@@ -418,6 +420,7 @@ const CLOUD = () => PEINT.ok.nuage ? icon(PEINT.box('nuage', 0, 0, 100, 60), '0 
 
 /* ---------------- Petits effets ---------------- */
 const SEED = col => icon(`<ellipse cx="50" cy="50" rx="34" ry="24" fill="${col}"/><ellipse cx="40" cy="42" rx="10" ry="6" fill="#fff" opacity=".35"/>`);
+const BUBBLE = () => icon(`<circle cx="50" cy="50" r="42" fill="#bfe6ff" fill-opacity=".6" stroke="#4aa6e0" stroke-width="8"/><circle cx="36" cy="34" r="11" fill="#fff"/>`);
 const DROP = () => icon(`<path d="M50 6 Q80 52 74 70 A26 26 0 0 1 26 70 Q20 52 50 6z" fill="#5ab8f0"/><ellipse cx="40" cy="64" rx="6" ry="9" fill="#fff" opacity=".5"/>`);
 const CLOD = () => PEINT.ok.motte ? icon(PEINT.box('motte', 4, 4, 92, 92)) : icon(`<path d="M20 60 Q14 34 40 28 Q56 14 74 32 Q92 44 80 66 Q62 84 40 78 Q22 76 20 60z" fill="${C.meuble}"/><circle cx="44" cy="44" r="5" fill="${C.terre2}"/><circle cx="64" cy="58" r="4" fill="${C.terre2}"/>`);
 const STAR = (col = '#ffd23f') => icon(`<path d="M50 4 L62 38 L98 38 L69 59 L80 94 L50 73 L20 94 L31 59 L2 38 L38 38Z" fill="${col}"/>`);
@@ -433,9 +436,10 @@ const STEP_ICON = {
   rebouche: () => `<path d="M10 84 Q50 50 90 84z" fill="${C.meuble}"/><g transform="translate(26 10) scale(.5)">${HAND().replace(/<\/?svg[^>]*>/g, '')}</g>
                    <path d="M14 30 h14 M72 30 h14" stroke="#c98c5a" stroke-width="4" stroke-linecap="round"/>`,
   arrose:   () => TOOL.arrosoir(1).replace(/<\/?svg[^>]*>/g, '').replace('corps-arrosoir', 'corps-arrosoir-b').replace('url(#corps-arrosoir)', 'url(#corps-arrosoir-b)'),
-  remplir:  () => `<rect x="54" y="8" width="38" height="70" rx="6" fill="${C.bois2}"/><rect x="34" y="40" width="22" height="7" rx="3" fill="#d6a531"/>
-                   <path d="M36 50 v14" stroke="#5ab8f0" stroke-width="5" stroke-linecap="round"/>
-                   <g transform="translate(6 56) scale(.42)">${TOOL.arrosoir(.4).replace(/<\/?svg[^>]*>/g, '').replace(/corps-arrosoir/g, 'corps-arrosoir-c')}</g>`,
+  // remplir : l'arrosoir plongé dans le tonneau, des bulles remontent
+  remplir:  () => `<g transform="translate(10 -6) scale(.8)">${TOOL.arrosoir(.4).replace(/<\/?svg[^>]*>/g, '').replace(/corps-arrosoir/g, 'corps-arrosoir-c')}</g>
+                   ${PEINT.box('tonneau', 14, 42, 72, 58, true) || `<rect x="22" y="44" width="56" height="52" rx="8" fill="${C.bois2}"/><ellipse cx="50" cy="46" rx="28" ry="6" fill="#5ab8f0"/>`}
+                   ${[[30, 26, 5], [74, 18, 4], [80, 32, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#dff3ff" stroke="#5ab8f0" stroke-width="1.6"/>`).join('')}`,
   soleil:   () => `<circle cx="50" cy="50" r="26" fill="#ffd84a"/>${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4;
                      return `<line x1="${50 + Math.cos(a) * 32}" y1="${50 + Math.sin(a) * 32}" x2="${50 + Math.cos(a) * 44}" y2="${50 + Math.sin(a) * 44}" stroke="#ffc93c" stroke-width="7" stroke-linecap="round"/>`; }).join('')}`,
   recolte:  () => TOOL.panier().replace(/<\/?svg[^>]*>/g, ''),

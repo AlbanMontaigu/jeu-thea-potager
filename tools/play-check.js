@@ -113,12 +113,14 @@ const srv = http.createServer((req, res) => {
     for (let k = 0; k < 20 && await G(page, 'phase') === 'rebouche'; k++) await page.mouse.move(k % 2 ? r1.x : r2.x, r1.y + (k % 3), { steps: 6 });
     await page.mouse.up();
     t(await until(page, () => __potager.game.phase === 'arrose'), `${L} rebouché (frotter)`);
-    // 4. arrosoir au tonneau, une tape sur le robinet, puis arroser
-    await drag(page, await ctr(page, '#arrosoir'), await pt(page, 92, 44));
-    t(await until(page, () => __potager.game.parked, 2000), `${L} arrosoir posé sous le robinet`);
-    await wait(300);
-    const rb = await pt(page, 94, 28); await page.mouse.click(rb.x, rb.y);
-    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling, 4000), `${L} arrosoir rempli au robinet`);
+    // 4. l'arrosoir glissé dans le tonneau : il plonge, se remplit (glouglou) et se pose plein à côté, puis arroser
+    await drag(page, await ctr(page, '#arrosoir'), await pt(page, 107, 27));
+    t(await until(page, () => __potager.game.filling, 1500), `${L} arrosoir plongé dans le tonneau`);
+    t(await until(page, () => /inset/.test(document.querySelector('#arrosoir').style.clipPath), 1500), `${L} … le bord du tonneau cache ce qui est sous l'eau`);
+    t(await until(page, () => document.querySelectorAll('#fx .flyer').length > 0, 2000), `${L} … des bulles remontent`);
+    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling && __potager.game.parked, 5000), `${L} arrosoir ressorti plein, posé à côté du tonneau`);
+    t(await page.evaluate(() => !document.querySelector('#arrosoir').style.clipPath), `${L} … entier (plus rien de caché)`);
+    t(await page.evaluate(() => !document.querySelector('#robinet, #robinet-hit')), `${L} plus de robinet`);
     await drag(page, await ctr(page, '#arrosoir'), await pt(page, 70, 36), { release: false });
     const watered = await until(page, () => !['arrose'].includes(__potager.game.phase), 6000);
     await page.mouse.up();
@@ -173,12 +175,11 @@ const srv = http.createServer((req, res) => {
     const r1 = await P(50, 50), r2 = await P(74, 51);
     await page.mouse.move(r1.x, r1.y); await page.mouse.down(); await page.mouse.move(r2.x, r2.y, { steps: 8 }); await page.mouse.move(r1.x, r1.y, { steps: 8 }); await page.mouse.up();
     t(await until(page, () => __potager.game.phase === 'arrose', 3000), `${L} deux coups de doigt : rebouché`);
-    // arrosoir : lâché à côté du tonneau (pas dessous) → aimanté sous le robinet
+    // arrosoir : lâché à côté du tonneau (pas dedans) → il y plonge tout seul et ressort plein
     await drag(page, await ctr(page, '#arrosoir'), await P(87, 32), { steps: 8 });
-    t(await until(page, () => __potager.game.parked, 2000), `${L} arrosoir lâché près du tonneau : il se met sous le robinet`);
-    await wait(300); { const rb = await P(94, 28); await page.mouse.click(rb.x, rb.y); }
-    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling, 4000), `${L} rempli au robinet`);
-    // une tape sur l'arrosoir posé : il reste sous le robinet
+    t(await until(page, () => __potager.game.filling, 1500), `${L} arrosoir lâché près du tonneau : il y plonge tout seul`);
+    t(await until(page, () => __potager.game.water > 1.3 && !__potager.game.filling && __potager.game.parked, 5000), `${L} ressorti plein`);
+    // une tape sur l'arrosoir posé : il reste à côté du tonneau
     { const c = await ctr(page, '#arrosoir'); await page.mouse.click(c.x, c.y); await wait(500); }
     t(await G(page, 'parked'), `${L} une tape sur l'arrosoir posé ne le décroche pas`);
     // lâché au-dessus de la parcelle → il finit d'arroser
@@ -251,7 +252,7 @@ const srv = http.createServer((req, res) => {
       const items = [...document.querySelectorAll('.recolte')].map(R);
       return { vmin, W: innerWidth, H: innerHeight,
         jardin: R(q('#jardin')), etagere: R(q('#etagere')), bar: R(q('.bar')), cases: [...document.querySelectorAll('.case')].map(R),
-        herisson: R(q('#herisson')), bulle: R(q('#bulle')), tonneau: R(q('#tonneau')), robinet: R(q('#robinet-hit')), plante: R(q('#plante')), items,
+        herisson: R(q('#herisson')), bulle: R(q('#bulle')), tonneau: R(q('#tonneau')), plante: R(q('#plante')), items,
         kit: [...document.querySelectorAll('.bar .tk-btn, .bar .easy-btn')].map(R) };
     });
     const hit = (a, b, pad = 0) => a.l < b.r - pad && b.l < a.r - pad && a.t < b.b - pad && b.t < a.b - pad;
@@ -259,7 +260,7 @@ const srv = http.createServer((req, res) => {
     t(!hit(m.jardin, m.etagere), `${L} jardin et étagère séparés`);
     t(inside(m.etagere, { l: 0, t: 0, r: m.W, b: m.H }), `${L} étagère dans l'écran`);
     m.cases.forEach((c, i) => t(c.w >= 12 * m.vmin - 1, `${L} case ${i} ≥ 12 vmin (${(c.w / m.vmin).toFixed(1)})`));
-    t(m.robinet.w >= 12 * m.vmin - 1, `${L} robinet ≥ 12 vmin (${(m.robinet.w / m.vmin).toFixed(1)})`);
+    t(m.tonneau.w >= 12 * m.vmin - 1, `${L} tonneau (où plonger l'arrosoir) ≥ 12 vmin (${(m.tonneau.w / m.vmin).toFixed(1)})`);
     m.items.forEach((it, i) => {
       t(it.w >= 9.5 * m.vmin, `${L} récolte ${i} assez grande (${(it.w / m.vmin).toFixed(1)} vmin)`);
       t(inside(it, m.jardin), `${L} récolte ${i} dans le jardin`);
@@ -312,6 +313,16 @@ const srv = http.createServer((req, res) => {
     t(hb.w >= 12 * hb.vm - 1 && hb.inBar, `[aide] bouton ≥ 12 vmin (${(hb.w / hb.vm).toFixed(1)}), dans la bande`);
     t(!errors.length, `[aide] aucune erreur JS ${errors.join(' | ')}`);
     await ctx.close();
+    // arrosoir vide : l'aide montre le glisser de l'arrosoir jusque dans le tonneau
+    { const { ctx, page, errors } = await open('v=carotte&s=arrose', SIZE);
+      await wait(800);
+      await page.click('.bar .tk-help', { force: true });
+      t(await until(page, () => !!document.querySelector('.tk-hand'), 1500), '[aide arrosoir] la main montre le geste');
+      const h = await page.evaluate(() => { const t = helpTarget(), T = SPOTS.tonneau, b = document.querySelector('#tonneau').getBoundingClientRect();
+        return { node: t.node.id, inBarrel: t.to.x > b.left && t.to.x < b.right && t.to.y > b.top - b.height * .4 && t.to.y < b.top + b.height * .4 }; });
+      t(h.node === 'arrosoir' && h.inBarrel, `[aide arrosoir] de l'arrosoir jusqu'au haut du tonneau (${JSON.stringify(h)})`);
+      t(!errors.length, `[aide arrosoir] aucune erreur JS ${errors.join(' | ')}`);
+      await ctx.close(); }
   }
 
   if (process.argv.includes('--aide') || !FILTERED && !LAYOUT_ONLY && !EASY_ONLY) await aideCheck();

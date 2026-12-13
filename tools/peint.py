@@ -18,9 +18,11 @@ PLANCHES = {
                   '420', 'radis,carotte,arrosoir,panier,herbe,salade'),
     'planche-b': (['germe', 'fanes-radis', 'fanes-carotte', 'salade-jeune', 'tomate-jeune', 'tomate-fleurs', 'tomate-pied', 'fraise-pied', 'fraise-fleurs', 'tas', 'motte', 'tonneau'],
                   '520', 'fanes-radis,fanes-carotte,tomate-jeune,tomate-fleurs,tomate-pied,fraise-pied,salade-jeune'),
+    # le hérisson en morceaux (13/12/2026) : corps sans tête, tête (yeux ouverts / fermés / bouche ouverte), même échelle
+    'planche-c': (['herisson-corps', 'herisson-tete', 'herisson-dort', 'herisson-croque'], '480', ''),
 }
 for p, (names, mx, holes) in PLANCHES.items():
-    subprocess.run([sys.executable, os.path.join(ROOT, 'tools/cutout.py'), os.path.join(SRC, p + '.png'), '4', '3', CUT, *names, '--max', mx, '--holes', holes], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools/cutout.py'), os.path.join(SRC, p + '.png'), *(('2', '2') if p == 'planche-c' else ('4', '3')), CUT, *names, '--max', mx, '--holes', holes], check=True, stdout=subprocess.DEVNULL)
 
 def big_white_holes(path, min_area=900):
     """fraisier en fleurs : vide les grandes plages blanches enfermées entre les feuilles, garde les pétales (petites)."""
