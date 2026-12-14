@@ -15,8 +15,13 @@ const herisson = sid('herisson'), bulle = sid('bulle'), bulleIn = sid('bulle-in'
 
 /* ====== État ====== */
 const game = {
-  phase: 'creuse',  // creuse | seme | rebouche | arrose | desherbe | limace | soleil | pousse | recolte | fete
-  steps: [], imprevu: null, nImprevu: Math.floor(Math.random() * 2),  // étapes de cette partie (STEPS avec son imprévu)
+  phase: 'creuse',  // choix | creuse | seme | oiseau | rebouche | arrose | averse | desherbe | limace | soleil | pousse | chenille | abeille | fouille | recolte | fete
+  steps: [], imps: [], nImprevu: Math.floor(Math.random() * 2),  // étapes de cette partie (STEPS + ses imprévus), imprévus tirés
+  choix: false,            // cette partie commence par choisir le bon sachet
+  pos: [],                 // où poussent les plants de cette partie (1 à 4, récolte multiple) : { x, y } d'accroche
+  fixe: false,             // #fixe (tests d'avant le 14/12/2026) : 3 plants, un imprévu herbes/limace à tour de rôle, ni choix, ni ami, ni commande
+  commande: null, nextCmd: COMMANDE.des,   // fil rouge : { vegs, fait } (en mémoire seulement), partie où en proposer une
+  pollen: new Set(), fouille: 0,           // courgette : fleurs butinées ; pomme de terre : creusé à la récolte (0 → 1)
   veg: null, lastVeg: null, round: 0, forced: null,
   depth: 0, coups: 0,      // creuser
   seeds: 0,                // graines versées
@@ -32,7 +37,7 @@ const game = {
 const V = () => VEGS[game.veg];
 let heapDrawn = -1;
 const setHeap = h => { h = Math.round(h * 40) / 40; if (h !== heapDrawn) { heapDrawn = h; tas.innerHTML = HEAP_SVG(h); } };   // ne redessine que si ça change
-const xsOf = v => VEGS[v].items.map(it => it.x);
+const xsOf = () => game.pos.map(p => p.x);
 /* Assistance progressive (13/12/2026) : chaque essai manqué dans une étape rend la suite plus tolérante (seuils
    divisés, aimants agrandis, jusqu'à ×2) et fait bouger le bouton 👆 — sans jamais montrer l'aide toute seule. */
 const aid = () => 1 + Math.min(game.essais, 3) / 3;
@@ -40,7 +45,7 @@ function essai() { game.essais++; if (game.essais >= 2) aide.nudge(); }
 
 /* ====== Le hérisson et sa bulle ====== */
 function say(key) {
-  bulleIn.innerHTML = STEP_ICON[key](game.veg);
+  bulleIn.innerHTML = STEP_ICON[key](game.veg, game);
   gsap.set(bulle, { opacity: 1 });
   Scope.run(() => gsap.fromTo(bulle, { scale: .4 }, { scale: 1, duration: .35, ease: 'back.out(3)', transformOrigin: '45% 100%', smoothOrigin: false }));
 }
@@ -85,7 +90,7 @@ const fourmis = gsap.to(anneau, { attr: { 'stroke-dashoffset': -7.6 }, duration:
 function updateTarget() {
   const P = SPOTS.parcelle, T = SPOTS.tonneau;
   let b = null;
-  if (['creuse', 'seme', 'rebouche'].includes(game.phase)) b = [P.x - 2, SOL - 12, P.w + 4, 17];
+  if (['creuse', 'seme', 'rebouche', 'fouille'].includes(game.phase)) b = [P.x - 2, SOL - 12, P.w + 4, 17];
   else if (game.phase === 'arrose') {
     if (game.filling) b = null;
     else if (game.water < .2) b = [T.x - 1.5, T.y - 4.5, T.w + 3, 10];   // le haut du tonneau : y plonger l'arrosoir
@@ -161,7 +166,11 @@ function askHelp() {
 function helpTarget() {
   const plot = svgPt(SPOTS.parcelle.cx, SOL - 4);
   switch (game.phase) {
-    case 'creuse': return { node: pelleEl, to: plot };
+    case 'creuse': case 'fouille': return { node: pelleEl, to: plot };
+    case 'choix': { const c = sachets.find(c => c.v === game.veg && !c.gone); return c ? { node: c.node, to: centerOf(herisson) } : null; }
+    case 'oiseau': return bird && !bird.gone ? { node: bird.ep, to: centerOf(bird.node) } : null;
+    case 'chenille': return chen && !chen.gone ? { node: chen.node, to: svgPt(SPOTS.chou, SOL - 2) } : null;
+    case 'abeille': { const i = game.pos.findIndex((p, k) => !game.pollen.has(k)); return bee && i >= 0 ? { node: bee.node, to: svgPt(game.pos[i].x, 44) } : null; }
     case 'seme': return { node: sachetEl, to: plot };
     case 'rebouche': return { node: parcelleHit, to: svgPt(SPOTS.trou.x + SPOTS.trou.w, SOL), from: svgPt(SPOTS.trou.x, SOL), rub: true };
     case 'arrose':
@@ -193,18 +202,24 @@ function showHelp(withHand) {
 
 /* ====== Changer d'étape ====== */
 function setPhase(p) {
-  if (p === game.phase && ['desherbe', 'limace', 'soleil'].includes(p)) return;   // déjà lancée (deux fins de geste presque en même temps)
+  if (p === game.phase && ['desherbe', 'limace', 'soleil', 'oiseau', 'averse', 'chenille', 'abeille'].includes(p)) return;   // déjà lancée (deux fins de geste presque en même temps)
   game.phase = p; game.essais = 0; syncTools();
   refreshBubble();
   armHelp();
-  if (p === 'soleil') cloudIn();
+  if (p === 'soleil') { if (cloud) cloudFree(); else cloudIn(); }   // après l'averse : son nuage cache le soleil
   if (p === 'desherbe') weedsIn();
   if (p === 'limace') slugIn();
+  if (p === 'choix') choixIn();
+  if (p === 'oiseau') oiseauIn();
+  if (p === 'averse') averseIn();
+  if (p === 'chenille') chenilleIn();
+  if (p === 'abeille') abeilleIn();
 }
 const nextAfter = p => game.steps[game.steps.indexOf(p) + 1];
 
 /* ====== 1. Creuser à la pelle ====== */
 function digBy(amount) {
+  if (game.phase === 'fouille') return fouilleBy(amount);
   if (game.phase !== 'creuse' || game.depth >= 1) return;
   const before = Math.floor(game.depth * SETTINGS.coups);
   game.depth = Math.min(1, game.depth + amount);
@@ -212,7 +227,7 @@ function digBy(amount) {
   const now = Math.floor(game.depth * SETTINGS.coups);
   for (let k = before; k < now; k++) scoop(k + 1);
   armHelp();
-  if (game.depth >= 1) { later(.25, () => setPhase('seme')); return true; }
+  if (game.depth >= 1) { later(.25, () => setPhase(nextAfter('creuse'))); return true; }
 }
 function scoop(n) {
   sound('pelle');
@@ -221,28 +236,28 @@ function scoop(n) {
 }
 /* aidé : la pelle lâchée sur la parcelle (geste approximatif) donne d'elle-même la pelletée commencée */
 function scoopAssist() {
-  const next = (Math.floor(game.depth * SETTINGS.coups + 1e-6) + 1) / SETTINGS.coups;
+  const k = game.phase === 'fouille' ? 'fouille' : 'depth', next = (Math.floor(game[k] * SETTINGS.coups + 1e-6) + 1) / SETTINGS.coups;
   pelleDrag.act(gsap.timeline()
     .to(pelleEl, { rotation: -40, duration: .18, ease: 'power2.in' })
-    .call(Scope.bind(() => digBy(next - game.depth + .001)))
+    .call(Scope.bind(() => digBy(next - game[k] + .001)))
     .to(pelleEl, { x: 0, y: 0, scale: 1, rotation: 0, duration: .4, ease: 'back.out(1.6)' }));
 }
 const pelleDrag = toolDrag(pelleEl, {
   onMove(d) {
     const over = overPlot(d.pointerX, d.pointerY);
     gsap.to(pelleEl, { rotation: over ? -25 : 0, duration: .15 });
-    if (over && game.phase === 'creuse' && digBy(Math.hypot(d.deltaX, d.deltaY) * aid() / (SPOTS.trou.w * U() * SETTINGS.creuse))) d.endDrag();
+    if (over && ['creuse', 'fouille'].includes(game.phase) && digBy(Math.hypot(d.deltaX, d.deltaY) * aid() / (SPOTS.trou.w * U() * SETTINGS.creuse))) d.endDrag();
   },
   onDrop(d) {
     const over = overPlot(d.pointerX, d.pointerY);
-    if (over && game.phase === 'creuse' && game.depth < 1) { scoopAssist(); return true; }
-    if (!over && game.phase === 'creuse') essai();   // (le trou fini pendant le geste : elle rentre, sans « non »)
+    if (over && (game.phase === 'creuse' && game.depth < 1 || game.phase === 'fouille' && game.fouille < 1)) { scoopAssist(); return true; }
+    if (!over && ['creuse', 'fouille'].includes(game.phase)) essai();   // (le trou fini pendant le geste : elle rentre, sans « non »)
     return false;
   },
-  allowed: () => game.phase === 'creuse',
+  allowed: () => game.phase === 'creuse' || game.phase === 'fouille',
   onRefuse: () => non(pelleEl),
   onTap() {
-    if (game.phase === 'creuse') hop(pelleEl, svgPt(SPOTS.parcelle.cx, SOL));
+    if (game.phase === 'creuse' || game.phase === 'fouille') hop(pelleEl, svgPt(SPOTS.parcelle.cx, SOL));
   },
 });
 
@@ -262,7 +277,7 @@ function pourTick() {
   armHelp();
   if (game.seeds >= V().grains) {
     stopPour(); sachetDrag.endDrag && sachetDrag.isDragging && sachetDrag.endDrag();
-    later(.6, () => setPhase('rebouche'));
+    later(.6, () => setPhase(nextAfter('seme')));
   }
 }
 function pourRest() {
@@ -307,7 +322,7 @@ function fillBy(amount, p) {
   sound('terre', 260);
   if (p && Math.random() < .3) fly(CLOD(), { x: p.x, y: p.y }, { x: p.x + rand(-vm(3), vm(3)), y: p.y + vm(3) }, { size: 2.4, dur: .3, fall: true });
   armHelp();
-  if (f >= 1) { sparkle(svgPt(SPOTS.parcelle.cx, SOL).x, svgPt(SPOTS.parcelle.cx, SOL).y, 6); later(.4, () => setPhase('arrose')); }
+  if (f >= 1) { sparkle(svgPt(SPOTS.parcelle.cx, SOL).x, svgPt(SPOTS.parcelle.cx, SOL).y, 6); later(.4, () => setPhase(nextAfter('rebouche'))); }
 }
 const rubProxy = el('div'); rubProxy.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px'; itemsEl.appendChild(rubProxy);
 let rubHand = null;
@@ -541,6 +556,250 @@ function slugIn() {
   Scope.run(() => () => { me.d.kill(); node.remove(); });
 }
 
+/* ====== Plus de jeu (14/12/2026, Alban : « trop répétitif ») ======
+   Des choses posées dans le jardin pour une étape (sachets à choisir, oiseau et épouvantail, chenille et chou, abeille, ami) :
+   placées en unités du jardin (placeAt), pose de repos x = y = 0, replacées par relayout ; tout vit dans Scope. */
+const extras = new Set();   // { node, I, x, y, d } : à replacer au redimensionnement
+function extra(node, I, x, y = SOL) {
+  const e = { node, I, x, y }; extras.add(e); itemsEl.appendChild(node); placeAt(node, I, x, y);
+  Scope.run(() => () => { extras.delete(e); if (e.d) e.d.kill(); node.remove(); });
+  return e;
+}
+const backHome = (node, then) => gsap.to(node, { x: 0, y: 0, scale: 1, rotation: 0, duration: .55, ease: 'elastic.out(1, .6)', onComplete: then });
+/* transform qui amène le centre d'un objet posé (pose de repos x = y = 0) sur le point p de l'écran */
+const toward = (node, p) => { const c = centerOf(node), x0 = gsap.getProperty(node, 'x'), y0 = gsap.getProperty(node, 'y'); return { x: p.x - (c.x - x0), y: p.y - (c.y - y0) }; };
+/* animation sans fin jouée par le navigateur sur une propriété à part (scale, rotate, translate) : rastérisée une fois (FRAMEWORK § 17) */
+const boucle = (node, kf, ms) => node.animate(kf, { duration: ms, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+
+/* --- Choisir le bon sachet : trois sachets debout sur la planche, on donne au hérisson celui du légume de sa bulle --- */
+let sachets = [];
+const SACHET_I = { vb: [-6, -12.6, 12, 12.6] };
+function choixIn() {
+  if (game.phase !== 'choix' || sachets.length) return;   // (lancé au début de la partie, ou par #s=choix)
+  const vs = shuffle([game.veg, ...shuffle(Object.keys(VEGS).filter(v => v !== game.veg)).slice(0, 2)]);
+  sachetEl.style.visibility = 'hidden';   // la case du sachet attend le bon
+  sachets = vs.map((v, i) => {
+    const c = extra(el('div', 'item sachet-choix', TOOL.sachet(v)), SACHET_I, SPOTS.sachets[i]);
+    c.v = v; c.gone = false;
+    Scope.run(() => gsap.from(c.node, { y: -vm(12), opacity: 0, duration: .5, delay: .12 * i, ease: 'bounce.out' }));
+    c.d = Draggable.create(c.node, {
+      type: 'x,y', zIndexBoost: true, minimumMovement: 3,
+      onPress() { stopHop(c.node); gsap.killTweensOf(c.node); gsap.set(c.node, { scale: 1.1 }); },
+      onRelease() { if (!this.isDragging) gsap.to(c.node, { scale: 1, duration: .15 }); },
+      onDragEnd() {
+        const u = toUnits(this.pointerX, this.pointerY), P = SPOTS.parcelle;
+        // donné : vers le hérisson, vers l'étagère, ou sorti de la planche (tolérant)
+        const donne = u.x < P.x - 2 || u.x > P.x + P.w + 2 || u.y > SOL + 4 || hitTest(this.pointerX, this.pointerY, herisson, vm(3));
+        if (!donne) { essai(); return backHome(c.node); }
+        if (c.v !== game.veg) { non(); essai(); return backHome(c.node); }   // pas celui-là : le hérisson dit non, le sachet revient
+        choisi(c);
+      },
+      onClick() { jig(c.node); },
+    })[0];
+    return c;
+  });
+}
+function choisi(c) {
+  c.gone = true; c.d.disable(); c.node.style.pointerEvents = 'none';
+  sound('ding'); happy(); armHelp();
+  const r = c.node.getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top + r.height / 2, 6);
+  c.node.style.visibility = 'hidden';
+  // le bon sachet va dans sa case de l'étagère ; les autres s'effacent
+  fly(TOOL.sachet(c.v), { x: r.left + r.width / 2, y: r.top + r.height / 2 }, centerOf(sachetEl), { size: { w: r.width, h: r.height }, dur: .55 })
+    .then(() => { sachetEl.style.visibility = ''; });
+  sachets.filter(o => o !== c).forEach(o => { o.gone = true; o.d.disable(); o.node.style.pointerEvents = 'none'; Scope.run(() => gsap.to(o.node, { opacity: 0, scale: .6, duration: .35 })); });
+  later(.8, () => setPhase(nextAfter('choix')));
+}
+
+/* --- L'oiseau picore les graines du trou : agiter l'épouvantail (ou taper l'oiseau), il s'envole --- */
+let bird = null;
+function oiseauIn() {
+  const O = SPOTS.oiseau;
+  const ep = extra(el('div', 'item epouvantail', icon(EPOUVANTAIL.svg(), EPOUVANTAIL.vb.join(' '))), EPOUVANTAIL, SPOTS.droite);
+  const b = extra(el('div', 'item oiseau', icon(OISEAU_VOL.svg(), OISEAU.vb.join(' '))), OISEAU, O.x);
+  const me = bird = { node: b.node, ep: ep.node, gone: false, anim: null };
+  b.node.style.transformOrigin = '60% 100%';
+  sound('pop');
+  Scope.run(() => gsap.timeline()
+    .from(ep.node, { scaleY: 0, transformOrigin: '50% 100%', duration: .5, ease: 'back.out(2)' })
+    .from(b.node, { x: (O.from - O.x) * U(), y: -30 * U(), duration: 1.3, ease: 'power1.out' }, 0)
+    .call(() => { if (me.gone) return; b.node.innerHTML = icon(OISEAU.svg(), OISEAU.vb.join(' ')); me.anim = boucle(b.node, { rotate: ['0deg', '16deg'] }, 240); }));
+  const shoo = () => {
+    if (me.gone) return; me.gone = true;
+    if (me.anim) me.anim.cancel();
+    b.node.style.pointerEvents = 'none'; ep.d.disable(); ep.node.style.pointerEvents = 'none';
+    b.node.innerHTML = icon(OISEAU_VOL.svg(), OISEAU.vb.join(' '));
+    sound('vent'); happy(); armHelp();
+    Scope.run(() => gsap.to(b.node, { x: `+=${vm(45)}`, y: `-=${vm(40)}`, opacity: 0, duration: 1.1, ease: 'power1.in' }));
+    later(.5, () => backHome(ep.node));
+    later(1.4, () => { Scope.run(() => gsap.to(ep.node, { opacity: 0, duration: .4 })); setPhase(nextAfter('oiseau')); });
+  };
+  me.shoo = shoo;
+  b.node.addEventListener('pointerdown', shoo);   // taper l'oiseau : il s'envole aussi
+  ep.d = Draggable.create(ep.node, {
+    type: 'x,y', zIndexBoost: true, minimumMovement: 3,
+    onPress() { stopHop(ep.node); gsap.killTweensOf(ep.node); },
+    onDrag() {
+      gsap.set(ep.node, { rotation: gsap.utils.clamp(-18, 18, this.x / U() * 3) });
+      if (Math.hypot(this.x, this.y) > 4 * U() / aid()) shoo();   // agité ou approché : l'oiseau a peur
+    },
+    onDragEnd() { if (!me.gone) essai(); backHome(ep.node); },
+    onClick() { hop(ep.node, centerOf(b.node)); },
+  })[0];
+}
+
+/* --- L'averse : un nuage de pluie arrose à la place de l'arrosoir, puis il cache le soleil (on le pousse) --- */
+function averseIn() {
+  cloud = el('div', 'item nuage pluie', RAINCLOUD()); itemsEl.appendChild(cloud);
+  placeCloud(cloud, sunAt.x); cloud.style.pointerEvents = 'none';
+  const P = SPOTS.parcelle, c0 = cloud;
+  Scope.run(() => {
+    gsap.from(c0, { x: -vm(40), opacity: 0, duration: .9, ease: 'power2.out' });
+    gsap.to(soleil, { opacity: .45, duration: .6 });
+    gsap.to({}, { duration: .14, repeat: 18, delay: 1, onRepeat: () => {
+      const r = c0.getBoundingClientRect();
+      for (let k = 0; k < 2; k++) fly(DROP(), { x: r.left + r.width * rand(.2, .8), y: r.top + r.height * .75 }, svgPt(rand(P.x + 2, P.x + P.w - 2), SOL), { size: 1.8, dur: .45, fall: true });
+      sound('eau', 650);
+    } });
+    gsap.to(mouille, { opacity: 1, duration: 2.4, delay: 1.1 });
+  });
+  later(3.9, () => { game.wet = 1; setPhase(nextAfter('averse')); });
+}
+
+/* --- La chenille sur les jeunes feuilles : la prendre et la poser sur la feuille de chou (gentil, elle y grignote) --- */
+let chen = null;
+function chenilleIn() {
+  const mid = game.pos[Math.floor((game.pos.length - 1) / 2)].x, y = SOL - ({ radis: 4.6, carotte: 5.4, salade: 2.8, fraise: 4.4, tomate: 12, pois: 6, courgette: 4.6, patate: 4.6 }[game.veg] || 4);   // posée sur le haut des jeunes feuilles
+  const ch = extra(el('div', 'item chou', icon(CHOU.svg(), CHOU.vb.join(' '))), CHOU, SPOTS.chou);
+  ch.node.style.pointerEvents = 'none';
+  const c = extra(el('div', 'item chenille', icon(CHENILLE.svg(), CHENILLE.vb.join(' '))), CHENILLE, mid, y);
+  const node = c.node, me = chen = { node, gone: false, miam: null };
+  node.style.transformOrigin = '50% 100%';
+  const miam = () => { if (!me.miam && !(c.d && c.d.isPressed)) me.miam = boucle(node, { scale: ['1 1', '1.1 .88'] }, 340); };
+  const stopMiam = () => { if (me.miam) { me.miam.cancel(); me.miam = null; } };
+  Scope.run(() => gsap.timeline().from(ch.node, { scale: 0, duration: .4, ease: 'back.out(2)' })
+    .from(node, { y: -vm(6), opacity: 0, duration: .5, ease: 'bounce.out' }, .2).call(miam));
+  sound('pop');
+  const P = SPOTS.parcelle;
+  const away = (u, d) => u.x < P.x - 2 || u.x > P.x + P.w + 2 || u.y > SOL + 6 || Math.hypot(d.x, d.y) > SETTINGS.limaceLoin * 1.5 * U() / aid();
+  const pose = () => {
+    me.gone = true; c.d.disable(); node.style.pointerEvents = 'none'; stopMiam();
+    sound('pop'); happy(); armHelp();
+    const p = svgPt(SPOTS.chou, SOL - 1.5); sparkle(p.x, p.y, 5);
+    Scope.run(() => gsap.timeline()
+      .to(node, { x: (SPOTS.chou - mid) * U(), y: (SOL - .8 - y) * U(), scale: 1, rotation: 0, duration: .5, ease: 'power2.out' })
+      .call(() => { me.miam = boucle(node, { scale: ['1 1', '1.1 .88'] }, 340); })
+      .to([node, ch.node], { opacity: 0, duration: .6, delay: 1.6 }));
+    later(1, () => grow(3));
+  };
+  c.d = Draggable.create(node, {
+    type: 'x,y', zIndexBoost: true, minimumMovement: 3,
+    onPress() { stopHop(node); gsap.killTweensOf(node); stopMiam(); gsap.set(node, { scale: 1.1 }); },
+    onRelease() { if (!this.isDragging) { gsap.to(node, { scale: 1, duration: .15 }); miam(); } },
+    onDragEnd() {
+      if (away(toUnits(this.pointerX, this.pointerY), this)) return pose();
+      essai(); backHome(node, miam);   // reposée sur la planche : elle retourne sur sa feuille
+    },
+    onClick() { hop(node, svgPt(SPOTS.chou, SOL - 2)); },
+  })[0];
+}
+
+/* --- Courgette : à la floraison, glisser l'abeille sur les fleurs, chacune devient une courgette --- */
+let bee = null;
+function abeilleIn() {
+  const b = extra(el('div', 'item abeille', icon(ABEILLE.svg(), ABEILLE.vb.join(' '))), ABEILLE, SPOTS.abeille.x, SPOTS.abeille.y);
+  const node = b.node, me = bee = { node, gone: false, vol: null };
+  const vole = () => { if (!me.vol && !me.gone) me.vol = boucle(node, { translate: ['0 0', '0 -6px'] }, 380); };
+  const stopVol = () => { if (me.vol) { me.vol.cancel(); me.vol = null; } };
+  sound('pop');
+  Scope.run(() => gsap.timeline().from(node, { x: -vm(30), y: -vm(10), opacity: 0, duration: 1, ease: 'power1.out' }).call(vole));
+  const near = (px, py) => { const u = toUnits(px, py); return game.pos.findIndex((p, i) => !game.pollen.has(i) && Math.hypot(u.x - p.x, u.y - 44) < 7 * aid()); };
+  const fin = () => {
+    if (me.gone) return; me.gone = true; stopVol();
+    b.d.disable(); node.style.pointerEvents = 'none'; happy(); armHelp();
+    Scope.run(() => gsap.to(node, { x: `+=${vm(40)}`, y: `-=${vm(35)}`, opacity: 0, duration: 1, ease: 'power1.in' }));
+    later(.7, () => grow(4));
+  };
+  const butine = i => {
+    if (game.pollen.has(i)) return;
+    game.pollen.add(i); drawPlant(3);
+    sound('pop'); const p = svgPt(game.pos[i].x, 44); sparkle(p.x, p.y, 5);
+    if (game.pollen.size >= game.pos.length) later(.3, fin);
+  };
+  // aidée : lâchée au-dessus de la planche, elle va d'elle-même de fleur en fleur
+  const tourne = () => {
+    b.d.disable(); node.style.pointerEvents = 'none';
+    Scope.run(() => {
+      const tl = gsap.timeline();
+      game.pos.forEach((p, i) => { if (game.pollen.has(i)) return; tl.to(node, { ...toward(node, svgPt(p.x, 43)), scale: 1, duration: .45, ease: 'power1.inOut' }).call(butine, [i]); });
+    });
+  };
+  b.d = Draggable.create(node, {
+    type: 'x,y', zIndexBoost: true, minimumMovement: 3,
+    onPress() { stopHop(node); gsap.killTweensOf(node); stopVol(); gsap.set(node, { scale: 1.1 }); },
+    onRelease() { if (!this.isDragging) { gsap.to(node, { scale: 1, duration: .15 }); vole(); } },
+    onDrag() { const i = near(this.pointerX, this.pointerY); if (i >= 0) butine(i); },
+    onDragEnd() {
+      if (me.gone) return;
+      if (overPlot(this.pointerX, this.pointerY, { top: 30 })) return tourne();
+      essai(); backHome(node, vole);
+    },
+    onClick() { const i = game.pos.findIndex((p, k) => !game.pollen.has(k)); if (i >= 0) hop(node, svgPt(game.pos[i].x, 44)); },
+  })[0];
+}
+
+/* --- Pomme de terre : à la récolte, on creuse avec la pelle et les patates apparaissent sous la terre --- */
+function fouilleBy(amount) {
+  if (game.phase !== 'fouille' || game.fouille >= 1) return;
+  const before = Math.floor(game.fouille * SETTINGS.coups);
+  game.fouille = Math.min(1, game.fouille + amount);
+  trou.setAttribute('d', HOLE(game.fouille * .5));
+  const now = Math.floor(game.fouille * SETTINGS.coups);
+  for (let k = before; k < now; k++) scoop(k + 1);
+  armHelp();
+  if (game.fouille >= 1) {
+    later(.3, () => {
+      sound('arrache'); const p = svgPt(SPOTS.parcelle.cx, SOL); sparkle(p.x, p.y - vm(4), 7); burst(p.x, p.y, () => CLOD(), 6, 2.4);
+      planteG.innerHTML = '';   // les fanes partent, les patates sont là
+      harvestReady();
+    });
+    return true;
+  }
+}
+
+/* --- Un ami (coccinelle, papillon) vient parfois voir la récolte : une tape, un petit effet ; il ne bloque rien --- */
+function amiIn() {
+  const k = pick(AMIS), A = AMI[k];
+  const a = extra(el('div', 'item ami ' + k, icon(A.svg(), A.vb.join(' '))), A, SPOTS.ami.x, SPOTS.ami.y);
+  // il vole sur place : ailes (papillon) et petit flottement, animations du navigateur
+  const f = [boucle(a.node, { translate: ['0 0', '0 -5px'] }, 520)]; if (k === 'papillon') f.push(boucle(a.node, { scale: ['1 1', '.6 1'] }, 260));
+  Scope.run(() => () => f.forEach(x => x.cancel()));
+  Scope.run(() => gsap.from(a.node, { x: -vm(25), y: -vm(10), opacity: 0, duration: 1.4, ease: 'power1.out' }));
+  a.node.addEventListener('pointerdown', () => {
+    sound('ding'); const c = centerOf(a.node); sparkle(c.x, c.y, 7);
+    stopHop(a.node);
+    a.node._hop = Scope.run(() => gsap.timeline().set(a.node, { x: 0, y: 0, rotation: 0 })
+      .to(a.node, { y: -vm(5), rotation: k === 'papillon' ? 0 : 360, duration: .35, ease: 'power2.out' })
+      .to(a.node, { y: 0, rotation: k === 'papillon' ? 0 : 360, duration: .4, ease: 'bounce.out' }).set(a.node, { rotation: 0 }));
+  });
+}
+
+/* --- Fil rouge : la commande du hérisson (panier avec 2-3 légumes), remplie au fil des parties ; en mémoire seulement --- */
+const cmdEl = el('div', 'commande hidden'); cmdEl.setAttribute('aria-hidden', 'true'); $('.bar').appendChild(cmdEl);
+function drawCmd() {
+  const c = game.commande; cmdEl.classList.toggle('hidden', !c);
+  if (c) cmdEl.innerHTML = COMMANDE_SVG(c.vegs, c.fait);
+}
+function newCommande() {
+  game.commande = { vegs: shuffle(Object.keys(VEGS)).slice(0, pick([2, 3])), fait: [] };
+  drawCmd(); gsap.fromTo(cmdEl, { scale: .3 }, { scale: 1, duration: .5, ease: 'back.out(2.4)' });
+}
+/* centre de la case du légume v dans la carte de commande (écran) */
+function cmdSlot(v) {
+  const c = game.commande, r = cmdEl.getBoundingClientRect(), W = 32 + c.vegs.length * 27, i = c.vegs.indexOf(v);
+  return { x: r.left + (32 + i * 27 + 13) / W * r.width, y: r.top + r.height / 2 };
+}
+
 /* ====== 5. Chasser le nuage : le soleil fait pousser ====== */
 let cloud = null;
 function placeCloud(node, ux) {
@@ -555,58 +814,73 @@ function cloudIn() {
     gsap.from(cloud, { x: vm(40), opacity: 0, duration: .9, ease: 'power2.out' });
     gsap.to(soleil, { opacity: .55, duration: .6 });
   });
+  cloudFree();
+}
+/* le nuage (gris, ou celui de l'averse) se pousse loin du soleil */
+function cloudFree() {
+  const node = cloud; node.style.pointerEvents = '';
   const go = dir => {
     if (game.phase !== 'soleil') return;
     game.phase = 'pousse'; syncTools(); sound('vent'); d.disable(); armHelp();
-    Scope.run(() => gsap.to(cloud, { x: `+=${dir * vm(80)}`, opacity: 0, duration: .8, ease: 'power2.in', onComplete: () => { cloud.remove(); cloud = null; } }));
+    Scope.run(() => gsap.to(node, { x: `+=${dir * vm(80)}`, opacity: 0, duration: .8, ease: 'power2.in', onComplete: () => { node.remove(); if (cloud === node) cloud = null; } }));
     grow();
   };
-  const d = Draggable.create(cloud, {
+  const d = Draggable.create(node, {
     type: 'x,y', zIndexBoost: false, minimumMovement: 3,
     onDrag() { if (Math.abs(this.x) > 6 * U() / aid() || Math.abs(this.y) > 8 * U() / aid()) go(this.x >= 0 ? 1 : -1); },
     onDragEnd() {
       if (game.phase !== 'soleil') return;
       if (Math.abs(this.x) > 2.5 * U()) return go(this.x >= 0 ? 1 : -1);   // aidé : poussé un peu d'un côté → il s'en va
-      essai(); gsap.to(cloud, { x: 0, y: 0, duration: .6, ease: 'elastic.out(1, .6)' });
+      essai(); gsap.to(node, { x: 0, y: 0, duration: .6, ease: 'elastic.out(1, .6)' });
     },
-    onClick() { gsap.fromTo(cloud, { x: 0 }, { keyframes: { x: [0, vm(4), 0] }, duration: .5 }); },
+    onClick() { gsap.fromTo(node, { x: 0 }, { keyframes: { x: [0, vm(4), 0] }, duration: .5 }); },
   })[0];
   Scope.run(() => () => d.kill());
 }
-function grow() {
+const drawPlant = st => { planteG.innerHTML = PLANT[game.veg](st, xsOf(), game.pollen); };
+/* la pousse, du stade from jusqu'au prochain arrêt : chenille (stade 2), abeille de la courgette (stade 3), sinon mûr (4) */
+function grow(from = 1) {
+  if (from > 1) { game.phase = 'pousse'; syncTools(); refreshBubble(); }
   armHelp();
+  const stop = from <= 2 && game.steps.includes('chenille') ? 2 : from <= 3 && V().abeille ? 3 : 4;
   Scope.run(() => {
     const tl = gsap.timeline();
     tl.to(soleil, { opacity: 1, duration: .4 })
       // les rayons tournent sur eux-mêmes : svgOrigin est dans le repère du groupe #soleil (déjà translaté), donc 0 0.
       // L'ancien « 106 12 » les envoyait tourner autour d'un point à 100 unités : partis hors de l'écran jusqu'à la pousse suivante
-      .fromTo($('.rayons', soleil), { rotation: 0 }, { rotation: 72, svgOrigin: '0 0', duration: SETTINGS.pousse * 4, ease: 'none' }, '<');
-    for (let st = 1; st <= 4; st++) {
+      .fromTo($('.rayons', soleil), { rotation: (from - 1) * 18 }, { rotation: stop * 18, svgOrigin: '0 0', duration: SETTINGS.pousse * (stop - from + 1), ease: 'none' }, '<');
+    for (let st = from; st <= stop; st++) {
       tl.call(Scope.bind(() => {
         game.stage = st;
         if (st === 1) grainesG.innerHTML = '';
-        planteG.innerHTML = PLANT[game.veg](st, xsOf(game.veg));
+        drawPlant(st);
         sound(st === 4 ? 'ding' : 'pousse');
         // contenu qui change à chaque stade : smoothOrigin: false et x/y remis à 0, sinon GSAP compense le changement de boîte par un
         // décalage qui s'additionne d'un stade et d'une partie à l'autre (bug « plante en l'air », 13/12/2026 : −38 unités à la 4e partie)
         gsap.fromTo(planteG, { scaleY: .7, x: 0, y: 0 }, { scaleY: 1, duration: .5, ease: 'back.out(2)', svgOrigin: `${SPOTS.parcelle.cx} ${SOL}`, smoothOrigin: false, overwrite: true });
         const p = svgPt(SPOTS.parcelle.cx, SOL - 6 * st); sparkle(p.x, p.y, 4);
-        if (st === 4) harvestReady();
-      }), null, st === 1 ? .4 : `+=${SETTINGS.pousse}`);
+        if (st === stop) {
+          if (st === 2) setPhase('chenille');
+          else if (st === 3) setPhase('abeille');
+          else if (V().kind === 'tubercule') setPhase('fouille');
+          else harvestReady();
+        }
+      }), null, st === from ? .4 : `+=${SETTINGS.pousse}`);
     }
   });
 }
 
 /* ====== 6. Récolter : tirer la racine vers le haut / décrocher le fruit, puis le glisser dans le panier ====== */
 function placeItem(it) {
-  const I = ITEM[it.v], A = VEGS[it.v].items[it.i], u = U();
+  const I = ITEM[it.v], A = it.A, u = U();
   const p = svgPt(A.x + I.vb[0], A.y + I.vb[1]);
   Object.assign(it.node.style, { left: p.x + 'px', top: p.y + 'px', width: I.vb[2] * u + 'px', height: I.vb[3] * u + 'px' });
 }
 /* posé sur la terre après avoir été arraché / décroché (décalage en pixels depuis sa place) */
 function restOffset(it) {
-  const I = ITEM[it.v], A = VEGS[it.v].items[it.i];
-  return VEGS[it.v].kind === 'racine' ? { x: 0, y: -(I.vb[1] + I.vb[3]) * U() } : { x: 0, y: (SOL - 4.6 - A.y) * U() };
+  const I = ITEM[it.v], A = it.A, k = VEGS[it.v].kind;
+  if (k === 'tubercule') return { x: 0, y: 0 };   // la patate déterrée attend dans la terre, à sa place
+  return k === 'racine' ? { x: 0, y: -(I.vb[1] + I.vb[3]) * U() } : { x: 0, y: (SOL - 4.6 - A.y) * U() };
 }
 /* Pose de repos d'une récolte : accrochée (sur la plante, dans la terre) ou posée sur la terre ; jamais entre les deux.
    Tout ce qui la bouge (glisser, saut, rebond) finit ici, et un appui qui coupe une animation l'y ramène :
@@ -625,8 +899,8 @@ function towardBasket(px, py, from) {
   return from && d < Math.hypot(from.x - b.x, from.y - b.y) * (1 - .45 / k);
 }
 function harvestReady() {
-  game.items = VEGS[game.veg].items.map((A, i) => {
-    const it = { v: game.veg, i, node: el('div', 'item recolte', itemSVG(game.veg)), out: false, done: false };
+  game.items = game.pos.map((A, i) => {
+    const it = { v: game.veg, i, A, node: el('div', 'item recolte', itemSVG(game.veg)), out: V().kind === 'tubercule', done: false };
     itemsEl.appendChild(it.node); placeItem(it);
     gsap.from(it.node, { scale: 0, duration: .45, delay: i * .12, ease: 'back.out(2)', transformOrigin: '50% 50%' });
     it.d = makePull(it);
@@ -636,6 +910,7 @@ function harvestReady() {
   Scope.run(() => () => mine.forEach(it => { it.d.kill(); it.node.remove(); }));
   game.phase = 'recolte'; syncTools();
   refreshBubble(); armHelp();
+  if (!game.fixe && (game.forcedAmi || Math.random() < .5)) later(1.5, amiIn);
 }
 function detach(it) {
   it.out = true;
@@ -651,9 +926,23 @@ function toBasket(it) {
   fly(itemSVG(it.v), { x: r.left + r.width / 2, y: r.top + r.height / 2 }, centerOf(panierEl), { size: { w: r.width, h: r.height }, dur: .5, endScale: .35 })
     .then(() => {
       game.panier.push(it.v); panierEl.innerHTML = TOOL.panier(game.panier); pop(panierEl);
-      if (game.items.every(i => i.done)) fete();
+      if (game.items.every(i => i.done)) fete(); else refreshBubble();
     });
   armHelp();
+}
+/* petits pois : une tape sur la cosse décrochée l'ouvre, les pois roulent dans le panier */
+function ouvre(it) {
+  if (it.done) return;
+  it.done = true; it.d.disable(); stopHop(it.node); gsap.killTweensOf(it.node); it.node.style.pointerEvents = 'none';
+  it.node.innerHTML = `<svg viewBox="${ITEM[it.v].vb.join(' ')}" overflow="visible">${COSSE_OUVERTE()}</svg>`;
+  sound('pop'); armHelp();
+  const c = centerOf(it.node); sparkle(c.x, c.y, 4);
+  for (let k = 0; k < 3; k++) later(.2 + k * .14, () => fly(PEA(), { x: c.x + rand(-vm(2), vm(2)), y: c.y }, centerOf(panierEl), { size: 3.4, dur: .55 }));
+  later(.85, () => {
+    Scope.run(() => gsap.to(it.node, { opacity: 0, duration: .3 }));
+    sound('panier'); game.panier.push(it.v); panierEl.innerHTML = TOOL.panier(game.panier); pop(panierEl);
+    if (game.items.every(i => i.done)) fete(); else refreshBubble();
+  });
 }
 function makePull(it) {
   const racine = VEGS[it.v].kind === 'racine', thr = () => SETTINGS.arrache * U() / aid();
@@ -680,6 +969,7 @@ function makePull(it) {
     },
     onClick() {
       if (!it.out) jig(it.node);
+      else if (VEGS[it.v].kind === 'cosse') ouvre(it);   // ouvrir la cosse : un geste qui est une tape dans la vie
       else { const h = homeOf(it); hop(it.node, centerOf(panierEl), h); }
     },
   })[0];
@@ -699,49 +989,113 @@ function fete() {
   later(1.6, () => {
     game.panier = []; panierEl.innerHTML = TOOL.panier([]); pop(panierEl);
   });
-  later(3.6, startRound);
+  // la commande du hérisson : le légume rejoint sa case ; commande complète → grande fête, puis une autre plus tard
+  const c = game.commande, v = game.veg, gagne = c && c.vegs.includes(v) && !c.fait.includes(v);
+  if (gagne) {
+    c.fait.push(v);
+    later(1.2, () => fly(icon(VEG_ICON[v]()), centerOf(panierEl), cmdSlot(v), { size: 7, dur: .7, endScale: .5 }).then(() => {
+      drawCmd(); gsap.fromTo(cmdEl, { scale: .8 }, { scale: 1, duration: .4, ease: 'back.out(3)' }); sound('ding');
+    }));
+  }
+  const complete = gagne && c.fait.length === c.vegs.length;
+  if (complete) {
+    later(2.2, () => {
+      party(); sound('ding'); happy(); croque();
+      const r = cmdEl.getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top + r.height / 2, 12);
+      if (typeof confetti === 'function') confetti({ particleCount: 140, spread: 120, startVelocity: 45, origin: { x: .5, y: .35 }, disableForReducedMotion: true });
+    });
+    later(3.4, () => { party(); later(.4, () => happy()); });
+    later(4.6, () => { game.commande = null; game.nextCmd = game.round + 1 + COMMANDE.tous; drawCmd(); });
+  }
+  later(complete ? 5.4 : 3.6, startRound);
 }
 
 /* ====== Une partie ====== */
 function chooseVeg() {
   const f = game.forced; game.forced = null;
   if (f && VEGS[f]) return f;
-  return pick(Object.keys(VEGS).filter(v => v !== game.lastVeg));
+  // une commande en cours : on fait pousser ce qui y manque
+  const c = game.commande, manque = c ? c.vegs.filter(v => !c.fait.includes(v)) : [];
+  const pool = manque.length ? manque : Object.keys(VEGS);
+  return pick(pool.filter(v => v !== game.lastVeg).length ? pool.filter(v => v !== game.lastVeg) : pool);
+}
+/* combien de plants (1 à 4) et où : en rang (SPOTS.rangs) ou quelques-uns des fruits du pied (tomate) */
+function choosePos(v) {
+  const V = VEGS[v], [a, b] = V.n || [3, 3];
+  let n = game.forcedN || (game.fixe ? 3 : a + Math.floor(Math.random() * (b - a + 1)));
+  if (V.rang == null) { n = Math.min(n, V.items.length); return shuffle([...V.items.keys()]).slice(0, n).sort((x, y) => x - y).map(i => V.items[i]); }
+  n = Math.max(1, Math.min(4, n));
+  return SPOTS.rangs[n].map(x => ({ x, y: V.rang }));
+}
+/* les étapes d'une partie : STEPS (sans « choix » si on ne choisit pas), et ses imprévus à leur moment */
+function buildSteps(imps, choix) {
+  let st = STEPS.filter(k => k !== 'choix' || choix);
+  imps.filter(i => IMPREVUS[i].apres).forEach(i => st.splice(st.indexOf(IMPREVUS[i].apres) + 1, 0, i));
+  imps.filter(i => IMPREVUS[i].remplace).forEach(i => { st = st.map(k => k === IMPREVUS[i].remplace ? i : k); });
+  return st;
+}
+/* 0, 1 ou 2 imprévus, jamais ceux de la partie d'avant, un seul par moment */
+function pickImprevus() {
+  const fi = game.forcedImprevu; game.forcedImprevu = null;
+  if (IMPREVUS[fi]) return [fi];
+  if (fi === '0') return [];   // #i=0 : aucun imprévu (tests)
+  if (game.fixe) return [['desherbe', 'limace'][game.nImprevu++ % 2]];
+  const n = pick(NB_IMPREVUS), out = [], slot = i => IMPREVUS[i].apres || IMPREVUS[i].remplace;
+  for (const i of shuffle(Object.keys(IMPREVUS).filter(i => !game.imps.includes(i)))) {
+    if (out.length >= n) break;
+    if (!out.some(o => slot(o) === slot(i))) out.push(i);
+  }
+  return out;
 }
 function startRound() {
   Scope.reset();
   stopPour(); stopWater();
   if (cloud) { cloud.remove(); cloud = null; }
   game.round++;
+  if (!game.fixe && !game.commande && game.round >= game.nextCmd) newCommande();
   game.veg = chooseVeg(); game.lastVeg = game.veg; placeSun();
-  const fi = game.forcedImprevu; game.forcedImprevu = null;
-  game.imprevu = IMPREVUS.includes(fi) ? fi : IMPREVUS[game.nImprevu++ % IMPREVUS.length];
-  game.steps = stepsFor(game.imprevu);
-  weeds = []; slug = null;
-  Object.assign(game, { depth: 0, coups: 0, seeds: 0, fill: 0, wet: 0, stage: 0, items: [], panier: [], refus: 0, filling: false });
+  game.pos = choosePos(game.veg);
+  game.imps = pickImprevus();
+  const fc = game.forcedChoix; game.forcedChoix = null;
+  game.choix = fc != null ? fc : !game.fixe && game.round > 1 && Math.random() < .5;
+  game.steps = buildSteps(game.imps, game.choix);
+  weeds = []; slug = null; bird = null; chen = null; bee = null; sachets = [];
+  Object.assign(game, { depth: 0, coups: 0, seeds: 0, fill: 0, wet: 0, stage: 0, items: [], panier: [], refus: 0, filling: false, fouille: 0, pollen: new Set() });
+  sachetEl.style.visibility = ''; drawCmd();
+  if (game.commande) { const i = game.commande.vegs.indexOf(game.veg); if (i >= 0) gsap.fromTo(cmdEl, { scale: .85 }, { scale: 1, duration: .5, ease: 'back.out(3)' }); }
   trou.setAttribute('d', ''); setHeap(0); rebouchePath.setAttribute('d', '');
   grainesG.innerHTML = ''; planteG.innerHTML = ''; gsap.killTweensOf(planteG); gsap.set(planteG, { x: 0, y: 0, scaleY: 1 }); gsap.set(mouille, { opacity: 0 }); gsap.set(soleil, { opacity: 1 }); gsap.set($('.rayons', soleil), { rotation: 0, svgOrigin: '0 0' });
   if (!tete('o')) $('.h-bouche', herisson).innerHTML = FACE.content();
   arrosoirEl.style.clipPath = ''; canDrag.enable();   // une plongée coupée par le changement de partie
   drawTools();
-  game.phase = 'creuse'; syncTools();
+  game.phase = game.steps[0]; syncTools();
   restTools();   // après Scope.reset : chaque outil dans sa case de l'étagère
   updateTarget();
   say('legume'); happy(); sound('pop');
-  later(1.8, () => { if (game.phase === 'creuse') refreshBubble(); });
+  if (game.phase === 'choix') later(1.2, choixIn);   // les trois sachets arrivent pendant que le hérisson montre le légume
+  later(1.8, () => { if (game.phase === game.steps[0]) refreshBubble(); });
   armHelp();
 }
 
-const stepsFor = imp => STEPS.map(k => k === 'imprevu' ? imp : k);
-/* aller directement à une étape (liens de test : #v=tomate&s=recolte, #s=limace) */
+/* aller directement à une étape (liens de test : #v=tomate&s=recolte, #s=limace, #s=oiseau, #v=courgette&s=abeille…) :
+   la partie ne garde que cet imprévu (ou aucun) et pas de choix de sachet. AVANT = ce qui est déjà fait (0 rien … 5 tout poussé). */
+const AVANT = { choix: 0, creuse: 0, seme: 1, oiseau: 2, rebouche: 2, arrose: 3, averse: 3, desherbe: 4, limace: 4, soleil: 4, chenille: 5, abeille: 5, fouille: 5, recolte: 5 };
 function skipTo(step) {
-  if (IMPREVUS.includes(step)) { game.imprevu = step; game.steps = stepsFor(step); }
-  const order = game.steps.indexOf(step); if (order < 0) return;
-  if (order > 0) { game.depth = 1; trou.setAttribute('d', HOLE(1)); setHeap(1); game.phase = 'seme'; }
-  if (order > 1) { for (let k = 0; k < V().grains; k++) { const T = SPOTS.trou, gx = T.x + 3 + (T.w - 6) * (k + .5) / V().grains; grainesG.insertAdjacentHTML('beforeend', `<ellipse cx="${gx}" cy="${SOL + 6}" rx="1.1" ry=".75" fill="${V().graine}"/>`); } game.seeds = V().grains; game.phase = 'rebouche'; }
-  if (order > 2) { game.phase = 'rebouche'; fillBy(1); Scope.reset(); game.phase = 'arrose'; }
-  if (order > 3) { game.wet = 1; gsap.set(mouille, { opacity: 1 }); }
-  if (step === 'recolte') { game.stage = 4; grainesG.innerHTML = ''; planteG.innerHTML = PLANT[game.veg](4, xsOf(game.veg)); harvestReady(); return; }
+  if (!(step in AVANT)) return;
+  sachets.forEach(c => { c.d.kill(); c.node.remove(); }); sachets = []; sachetEl.style.visibility = '';
+  game.imps = IMPREVUS[step] ? [step] : []; game.choix = step === 'choix'; game.steps = buildSteps(game.imps, game.choix);
+  const o = AVANT[step];
+  if (o > 0) { game.depth = 1; trou.setAttribute('d', HOLE(1)); setHeap(1); game.phase = 'seme'; }
+  if (o > 1) { for (let k = 0; k < V().grains; k++) { const T = SPOTS.trou, gx = T.x + 3 + (T.w - 6) * (k + .5) / V().grains; grainesG.insertAdjacentHTML('beforeend', `<ellipse cx="${gx}" cy="${SOL + 6}" rx="1.1" ry=".75" fill="${V().graine}"/>`); } game.seeds = V().grains; game.phase = 'rebouche'; }
+  if (o > 2 && step !== 'oiseau') { game.phase = 'rebouche'; fillBy(1); Scope.reset(); game.phase = 'arrose'; }
+  if (o > 3) { game.wet = 1; gsap.set(mouille, { opacity: 1 }); }
+  if (o > 4) {
+    const st = { chenille: 2, abeille: 3 }[step] || 4;
+    game.stage = st; grainesG.innerHTML = ''; drawPlant(st);
+    if (step === 'recolte') { if (V().kind === 'tubercule') planteG.innerHTML = ''; harvestReady(); return; }
+    if (step === 'fouille' && V().kind !== 'tubercule') { harvestReady(); return; }
+  }
+  if (step === 'choix') { game.phase = 'choix'; syncTools(); refreshBubble(); armHelp(); choixIn(); return; }
   setPhase(step);
 }
 
@@ -750,7 +1104,8 @@ function skipTo(step) {
    chaque chose reprend sa pose de repos, recalculée avec la nouvelle échelle. */
 function relayout() {
   cadre();
-  if (cloud && game.phase === 'soleil') placeCloud(cloud, sunAt.x);
+  if (cloud && ['soleil', 'averse'].includes(game.phase)) placeCloud(cloud, sunAt.x);
+  extras.forEach(e => { placeAt(e.node, e.I, e.x, e.y); if (!(e.d && e.d.isDragging) && !e.node.style.pointerEvents) gsap.set(e.node, { x: 0, y: 0 }); });
   game.items.forEach(it => { if (it.done) return; placeItem(it); if (!it.d.isDragging) settle(it, false); });
   restTools();
   weeds.forEach(w => { if (!w.out) { placeAt(w.node, WEED, w.x); if (!w.d.isDragging) gsap.set(w.node, { x: 0, y: 0, rotation: 0 }); } });
@@ -788,6 +1143,10 @@ function peindreScene() {
 /* ====== Démarrage ====== */
 const hash = new URLSearchParams(location.hash.slice(1));
 game.forced = hash.get('v'); game.forcedImprevu = hash.get('i');
+// tests : #fixe (comme avant le 14/12/2026), #n=3 (plants par partie), #c=1 / #c=0 (choisir le sachet à la 1re partie), #cmd=carotte,radis (commande)
+game.fixe = hash.has('fixe'); game.forcedN = +hash.get('n') || 0; game.forcedAmi = hash.has('ami');
+if (hash.has('c')) game.forcedChoix = hash.get('c') === '1';
+if (hash.get('cmd')) { game.commande = { vegs: hash.get('cmd').split(',').filter(v => VEGS[v]), fait: [] }; }
 try { localStorage.removeItem('potager.cabane') } catch (e) {}   // ancienne cabane des récoltes (retirée le 13/12/2026)
 try { localStorage.removeItem('thea-potager-facile'); } catch (e) {}   // ancien mode facile 🐣 (retiré le 13/12/2026)
 if (window.TheaKit) TheaKit.dock($('.bar .kit'));
@@ -797,6 +1156,6 @@ PEINT.ready.then(() => {
   peindreScene();
   startRound();
   if (hash.get('s')) skipTo(hash.get('s'));
-  window.__potager = { game, skipTo, startRound, weeds: () => weeds, slug: () => slug };
+  window.__potager = { game, skipTo, startRound, weeds: () => weeds, slug: () => slug, bird: () => bird, chen: () => chen, bee: () => bee, sachets: () => sachets };
 });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

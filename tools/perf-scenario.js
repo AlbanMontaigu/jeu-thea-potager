@@ -13,7 +13,7 @@ const up = h => h.page.mouse.up();
 const ensure = async (page, h, want) => { if (await phase(page) !== want) await page.evaluate(s => __potager.skipTo(s), want); await h.wait(300); };
 
 module.exports = {
-  hash: '#v=carotte&i=limace',
+  hash: '#fixe&v=carotte&i=limace',
   // la partie démarre quand les images peintes sont décodées
   setup: async (page, h) => { for (let k = 0; k < 60 && !(await page.evaluate(() => !!window.__potager)); k++) await h.wait(100); },
   phases: [
@@ -56,6 +56,12 @@ module.exports = {
         const pan = await C(page, '#panier');
         if (it2 && pan) { await down(h, it2); await move(h, pan, 14); await up(h); await h.wait(600); }
       }
+    } },
+    // plus de jeu (14/12/2026) : petites bêtes animées sans fin (navigateur) — oiseau qui picore, chenille qui grignote, abeille
+    { name: 'bêtes', ms: 6000, run: async (page, h) => {
+      await page.evaluate(() => { __potager.game.forced = 'courgette'; __potager.startRound(); __potager.skipTo('oiseau'); }); await h.wait(2500);
+      await page.evaluate(() => __potager.skipTo('chenille')); await h.wait(1500);
+      await page.evaluate(() => __potager.skipTo('abeille')); await h.wait(1500);
     } },
     { name: 'aide', ms: 4000, run: async (page, h) => { await page.evaluate(() => __potager.startRound()); await h.wait(1500); await h.tapEl('.tk-help'); } },
   ],

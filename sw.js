@@ -1,6 +1,6 @@
 /* Mode hors ligne : garde tous les fichiers du jeu en cache.
    VERSION suit le numéro de build : écrite par jeux-thea/tools/build.py, jamais à la main. */
-const VERSION = 'potager-20261214-0852-e4cf8e';
+const VERSION = 'potager-20261214-2338-08dd36';
 const FILES = [
   './', './index.html', './style.css', './content.js', './peint.js', './art.js', './gestes.js', './game.js', './thea-kit.js',
   './vendor/gsap.min.js', './vendor/Draggable.min.js', './vendor/MotionPathPlugin.min.js', './vendor/howler.core.min.js', './vendor/confetti.browser.js',
@@ -8,6 +8,7 @@ const FILES = [
   './sounds/eau.wav', './sounds/glouglou.wav', './sounds/vent.wav', './sounds/pousse.wav', './sounds/arrache.wav', './sounds/panier.wav',
   './sounds/croque.wav', './sounds/couic.wav',
   './art/radis.webp', './art/carotte.webp', './art/tomate.webp', './art/fraise.webp', './art/salade.webp', './art/pelle.webp', './art/sachet.webp', './art/arrosoir.webp', './art/panier.webp', './art/nuage.webp', './art/limace.webp', './art/herbe.webp', './art/germe.webp', './art/fanes-radis.webp', './art/fanes-carotte.webp', './art/salade-jeune.webp', './art/tomate-jeune.webp', './art/tomate-fleurs.webp', './art/tomate-pied.webp', './art/fraise-pied.webp', './art/fraise-fleurs.webp', './art/tas.webp', './art/motte.webp', './art/tonneau.webp', './art/herisson-corps.webp', './art/herisson-tete.webp', './art/herisson-dort.webp', './art/herisson-croque.webp', './art/fond-l.webp', './art/fond-p.webp',
+  './art/courgette.webp', './art/courgette-pied.webp', './art/courgette-fleur.webp', './art/patate.webp', './art/patate-fanes.webp', './art/cosse.webp', './art/cosse-ouverte.webp', './art/pois-plante.webp', './art/abeille.webp', './art/oiseau.webp', './art/oiseau-vol.webp', './art/epouvantail.webp', './art/chenille.webp', './art/coccinelle.webp', './art/papillon.webp', './art/nuage-pluie.webp', './art/feuille-chou.webp', './art/pois.webp',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

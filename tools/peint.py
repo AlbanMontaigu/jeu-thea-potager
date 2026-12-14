@@ -20,9 +20,14 @@ PLANCHES = {
                   '520', 'fanes-radis,fanes-carotte,tomate-jeune,tomate-fleurs,tomate-pied,fraise-pied,salade-jeune'),
     # le hérisson en morceaux (13/12/2026) : corps sans tête, tête (yeux ouverts / fermés / bouche ouverte), même échelle
     'planche-c': (['herisson-corps', 'herisson-tete', 'herisson-dort', 'herisson-croque'], '480', ''),
+    # plus de jeu (14/12/2026) : nouveaux légumes, imprévus, amis ; « _ » = gardé dans art-src/cut, pas publié (potiron : prévu)
+    'planche-d': (['courgette', 'courgette-pied', 'courgette-fleur', 'patate', 'patate-fanes', 'cosse', 'cosse-ouverte', 'pois-plante',
+                   'abeille', 'oiseau', 'epouvantail', 'chenille'], '420', 'courgette-pied,patate-fanes,pois-plante,epouvantail,cosse-ouverte'),
+    'planche-e': (['coccinelle', 'papillon', 'nuage-pluie', '_potiron', '_potiron-pied', 'feuille-chou', 'oiseau-vol', 'pois'], '360', 'papillon,oiseau-vol'),
 }
+GRILLE = {'planche-c': ('2', '2'), 'planche-e': ('4', '2')}
 for p, (names, mx, holes) in PLANCHES.items():
-    subprocess.run([sys.executable, os.path.join(ROOT, 'tools/cutout.py'), os.path.join(SRC, p + '.png'), *(('2', '2') if p == 'planche-c' else ('4', '3')), CUT, *names, '--max', mx, '--holes', holes], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools/cutout.py'), os.path.join(SRC, p + '.png'), *GRILLE.get(p, ('4', '3')), CUT, *names, '--max', mx, '--holes', holes], check=True, stdout=subprocess.DEVNULL)
 
 def big_white_holes(path, min_area=900):
     """fraisier en fleurs : vide les grandes plages blanches enfermées entre les feuilles, garde les pétales (petites)."""
@@ -47,6 +52,7 @@ big_white_holes(os.path.join(CUT, 'fraise-fleurs.webp'))
 sizes = {}
 for names, _, _ in PLANCHES.values():
     for n in names:
+        if n.startswith('_'): continue
         im = Image.open(os.path.join(CUT, n + '.webp')).convert('RGBA')
         im.save(os.path.join(ART, n + '.webp'), quality=82, method=6)
         sizes[n] = im.size

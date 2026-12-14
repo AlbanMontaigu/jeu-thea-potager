@@ -84,7 +84,7 @@ const srv = http.createServer((req, res) => {
     const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
     const page = await ctx.newPage(); const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(url + '#v=tomate');
+    await page.goto(url + '#fixe&v=tomate');
     await page.waitForFunction(() => window.__potager);
     await page.evaluate(() => { gsap.globalTimeline.timeScale(4); });
     await wait(600);

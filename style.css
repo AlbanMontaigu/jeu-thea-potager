@@ -54,6 +54,14 @@ body { --case: 15vmin; }
 /* zone de tape plus grande que le dessin (13/12/2026) : invisible, ne compte pas dans la mise en page */
 .item::before { content: ''; position: absolute; inset: -1.2vmin; }
 .item.nuage::before, .item.limace::before { inset: -3vmin; }
+/* plus de jeu (14/12/2026) : petites bêtes à grande zone de tape ; le chou n'en prend aucune */
+.item.chenille::before, .item.abeille::before, .item.ami::before, .item.oiseau::before { inset: -3.4vmin; }
+.item.chou { pointer-events: none; }
+
+/* la commande du hérisson (fil rouge) : dans la bande du haut, après les boutons ; rien à taper */
+.commande { height: 9vmin; margin-left: 1vmin; padding: .6vmin 1.4vmin; border-radius: 2.4vmin; background: rgba(255, 255, 255, .85);
+  box-shadow: inset 0 0 0 .4vmin #e6d7c3; pointer-events: none; }
+.commande svg { height: 100%; width: auto; display: block; overflow: visible; }
 
 /* ---------- Décor peint (Gemini) : fond sous le SVG, posé par fitFond() ; le décor SVG (.vec) reste le repli ---------- */
 .fond { position: absolute; inset: 0; display: none; background-repeat: no-repeat; pointer-events: none; }

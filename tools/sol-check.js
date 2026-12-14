@@ -31,7 +31,7 @@ const srv = http.createServer((req, res) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: false });
     const page = await ctx.newPage(); const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(url + '#' + hash);
+    await page.goto(url + '#fixe&' + hash);
     await page.waitForFunction(() => window.__potager);
     await page.evaluate(() => { gsap.globalTimeline.timeScale(3); });
     return { ctx, page, errors };

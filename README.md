@@ -23,6 +23,15 @@ Jamais de « faux » : un outil pas encore utile → le hérisson dit non de la 
 
 Légumes : radis, carotte, tomate, fraise (version 1, 29/11/2026), **salade** (29/11 au soir : on la tire vers le haut comme le radis).
 
+**Plus de jeu** (14/12/2026, Alban : « trop répétitif ») : deux parties de suite ne se ressemblent plus.
+- **Imprévus tirés au hasard** : 0, 1 ou 2 par partie, jamais ceux de la partie d'avant, chacun à son moment. Après le semis, un **oiseau** se pose pour picorer les graines : on agite l'épouvantail (ou on tape l'oiseau), il s'envole. À la place de l'arrosage, une **averse** : le nuage de pluie arrose tout seul, puis il cache le soleil et on le pousse. Après l'arrosage, les **herbes** ou la **limace**. Pendant la pousse, une **chenille** grignote les jeunes feuilles : on la pose sur la feuille de chou, à gauche, où elle continue de grignoter (gentil, rien de méchant).
+- **Amis** : une coccinelle ou un papillon vient parfois voir la récolte ; une tape, il saute et ça brille. Il ne bloque rien.
+- **Trois nouveaux légumes, chacun avec son geste** : **courgette** (à la floraison, glisser l'abeille sur les fleurs, chacune devient une courgette), **pomme de terre** (à la récolte, creuser à la pelle : les patates apparaissent sous la terre, on les glisse dans le panier), **petits pois** (décrocher la cosse, puis une tape l'ouvre et les pois roulent dans le panier).
+- **Récolte multiple** : 1 à 4 plants en rang selon la partie (radis, carottes, salades, fraisiers, courgettes…), 2 ou 3 tomates sur le pied. La bulle du hérisson montre le nombre (une pastille par légume, pâle tant qu'il n'est pas dans le panier) ; le panier se remplit à vue.
+- **Choisir le bon sachet** (une partie sur deux environ, jamais la première) : trois sachets illustrés debout sur la planche, la case du sachet est vide ; on donne au hérisson celui du légume de sa bulle (glissé vers lui, ou vers l'étagère). Le mauvais : il dit non de la tête, le sachet revient.
+- **Commande du hérisson** (fil rouge) : dès la 3e partie, une carte dans la bande du haut montre un panier et 2 ou 3 légumes (pâles tant qu'ils manquent) ; les parties suivantes font pousser ce qui manque ; chaque légume rapporté vole dans sa case. Commande complète : grande fête, puis une autre commande trois parties plus tard. En mémoire seulement (rien n'est gardé d'une visite à l'autre).
+- Nouveaux autocollants peints (Gemini, planches d et e : courgette, fleur, plants, patate, cosses, abeille, oiseau, épouvantail, chenille, chou, coccinelle, papillon, nuage de pluie, pois), le SVG reste le repli. Potiron dessiné mais pas encore en jeu.
+
 Décor (29/11 au soir) : ciel en dégradé, collines et arbres au loin avec une maisonnette, barrières écartées du hérisson, fleurs, bac en bois autour de la parcelle, terre en couches (grain, radicelles de l'herbe, cailloux ombrés), soleil avec un halo, tonneau en bois galbé abaissé pour que le soleil ne le touche plus.
 
 **Décor peint** (13/12/2026) : fond peint au pinceau (Gemini, même style que le cherche-et-trouve), un pour le paysage et un pour la tablette en hauteur, calé sur la ligne de sol ; récoltes, outils, nuage, limace, pissenlit, plantes à chaque stade (pousse, fanes, jeune plant, pied de tomate tuteuré, fraisier en fleurs), tas de terre et tonneau en autocollants peints. Sous la terre, le légume qui grossit est l'autocollant coupé au niveau du sol. Le dessin SVG d'avant reste le repli si une image manque.
@@ -37,12 +46,14 @@ Décor (29/11 au soir) : ciel en dégradé, collines et arbres au loin avec une 
 
 **Plante en l'air** (corrigé le 13/12/2026, vu par Alban sur téléphone portrait) : la pousse animait le groupe `#plante` (`scaleY` autour du pied, `svgOrigin`) sans `smoothOrigin: false` ; son contenu changeant à chaque stade, GSAP laissait un décalage vertical qui s'additionnait d'une partie à l'autre (−1,6 unité à la 1re, −21 à la 2e, −38 à la 4e) : le pied montait au-dessus du trou et les fruits, placés à part, restaient en l'air. Les tests sautaient à la récolte (`#s=recolte`, sans animation) ou ne jouaient qu'une pousse sans mesurer le stade 4 : ils ne pouvaient pas le voir. `sol-check.js` joue maintenant 3 parties de suite en vraie pousse (téléphones + tablette portrait), contrôle le décalage du groupe et que chaque fruit tombe dans le feuillage peint.
 
-Raccourcis de l'accueil : 🥕 `#v=carotte`, 🍅 `#v=tomate`, 🍓 `#v=fraise`.
+Raccourcis de l'accueil : 🥕 `#v=carotte`, 🍅 `#v=tomate`, 🍓 `#v=fraise`. Nouveaux possibles : `#v=courgette`, `#v=patate`, `#v=pois`.
+
+Liens de test : `#s=oiseau`, `#s=averse`, `#s=chenille`, `#v=courgette&s=abeille`, `#v=patate&s=fouille`, `#c=1` (choisir le sachet), `#cmd=radis,carotte` (commande), `#n=4` (plants), `#i=0` (sans imprévu), `#ami`, `#fixe` (comme avant le 14/12 : tests d'avant).
 
 ## Prévu ensuite
 
-- Niveau ●● : courgette (une abeille butine la fleur), pomme de terre (à la fourche), potiron (au sécateur), petits pois (on ouvre la cosse) ; deux ou trois rangs, d'autres imprévus (oiseau et épouvantail, tuteur, averse).
-- Niveau ●●● : le hérisson montre un panier à remplir, on choisit ses sachets (avec un intrus), saisons.
+- Potiron (dessiné, planche e) : gros, se fait rouler jusqu'au panier ; tuteur à planter pour la tomate.
+- Saisons ; un abri pour l'averse.
 - Pont vers la cuisine : panier plein → lien vers la recette qui l'utilise.
 
 ## Fichiers
@@ -50,6 +61,8 @@ Raccourcis de l'accueil : 🥕 `#v=carotte`, 🍅 `#v=tomate`, 🍓 `#v=fraise`.
 Voir `CLAUDE.md` (où chercher quoi) et `docs/FRAMEWORK.md` (règles communes aux jeux de Théa).
 
 ## Tests
+
+**Scope qui ne nettoyait rien** (corrigé le 14/12/2026, vu en écrivant les tests de 3 parties de suite) : `Scope.run(() => () => …)` devait retirer à chaque partie ce qu'elle avait posé (récoltes, herbes, limace), mais la fonction de nettoyage n'était pas transmise à `gsap.context` : les récoltes cachées s'accumulaient dans `#items` d'une partie à l'autre. `play-check --only suite` contrôle maintenant qu'une partie neuve ne garde rien de la précédente.
 
 `node tools/play-check.js` (voir `CLAUDE.md`). Au 29/11/2026 (soir) : 5 parties en gestes réels (les deux imprévus) + 2 en mode facile + mise en page 6 tailles × 5 légumes, avec les herbes et la limace : 1 733 contrôles, 0 défaut.
 

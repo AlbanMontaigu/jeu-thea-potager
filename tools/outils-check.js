@@ -29,7 +29,7 @@ const srv = http.createServer((req, res) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(url + '#v=radis');
+    await page.goto(url + '#fixe&v=radis');
     await page.waitForFunction(() => window.__potager);
     await page.evaluate(() => { gsap.globalTimeline.timeScale(3); });
     await wait(700);

@@ -283,6 +283,26 @@ const PLANT = {
     }).join('');
   },
 };
+/* plus de jeu (14/12/2026) */
+PLANT.courgette = (st, xs, pollen) => xs.map((x, i) => {
+  if (st === 1) return germeP(x) + racine(x, 4);
+  let s = racine(x, st === 2 ? 6 : 9) + (PEINT.at('courgette-pied', x, SOL + .5, st === 2 ? 5.5 : 10) || fanes(x, st === 2 ? 5 : 9, 5));
+  // stade 3 : une fleur par plant ; butinée par l'abeille, elle devient une petite courgette
+  if (st === 3) s += pollen && pollen.has(i) ? (PEINT.at('courgette', x, 49.6, 4) || `<ellipse cx="${x}" cy="48" rx="2.4" ry="1.2" fill="#3f8f3a"/>`)
+    : (PEINT.at('courgette-fleur', x + 1, 47.5, 7.5) || fleur(x, 44, '#ffc23a', '#f28a16', 2));
+  return s;
+}).join('');
+PLANT.patate = (st, xs) => xs.map(x => {
+  if (st === 1) return germeP(x) + racine(x, 4);
+  const k = st === 2 ? .45 : st === 3 ? .75 : 1;
+  return racine(x - 1, 6 + 4 * k) + racine(x + 1, 5 + 4 * k)
+    + (PEINT.at('patate', x, SOL + 5.5 + 6 * k, 6 * k) || `<ellipse cx="${x}" cy="${SOL + 8.5}" rx="${3.8 * k}" ry="${3 * k}" fill="#b98a5a"/>`)
+    + (PEINT.at('patate-fanes', x, SOL + .5, st === 2 ? 5.5 : 9.5) || fanes(x, st === 2 ? 5 : 9, 6));
+}).join('');
+PLANT.pois = (st, xs) => xs.map(x => {
+  if (st === 1) return germeP(x) + racine(x, 4);
+  return racine(x, st === 2 ? 6 : 8) + (PEINT.at('pois-plante', x, SOL + .5, st === 2 ? 7 : 15.5) || fanes(x, st === 2 ? 6 : 14, 5));
+}).join('');
 /* une salade (pomme de feuilles ondulées) posée au point (x, y), taille k */
 const LETTUCE = (x, y, k = 1) => {
   const f = (dx, dy, rx, ry, c, rot) => `<ellipse cx="${x + dx * k}" cy="${y + dy * k}" rx="${rx * k}" ry="${ry * k}" fill="${c}" transform="rotate(${rot} ${x + dx * k} ${y + dy * k})"/>`;
@@ -325,20 +345,55 @@ const SLUG = { vb: [-7.5, -8, 15, 9], svg: () =>
    <path d="M4.2 -1.6 q.8 .6 1.4 0" stroke="#2b1a10" stroke-width=".3" fill="none"/>` };
 /* peints : [bas, hauteur] dans le repère de la récolte (collet / point d'accroche en (0,0)). Le bas = bas du vb pour une racine
    (posée, elle touche la terre) ; pour un fruit, le bas à 4,6 (posé, il touche la terre : restOffset). */
-const ITEM_PEINT = { radis: [7, 19], carotte: [14, 22.6], tomate: [4.6, 12.3], fraise: [4.6, 13], salade: [5, 14] };
-for (const [v, [b, h]] of Object.entries(ITEM_PEINT)) { const vec = ITEM[v].svg; ITEM[v].svg = () => PEINT.at(v, 0, b, h) || vec(); }
+/* plus de jeu (14/12/2026) : courgette (couchée au pied), pomme de terre (sous la terre), cosse de petits pois (pend au rame) */
+ITEM.courgette = { vb: [-6.5, -6.5, 13, 13], svg: () => `<ellipse cx="0" cy="1" rx="5.2" ry="2.4" fill="#3f8f3a" transform="rotate(-18)"/><ellipse cx="-1.6" cy="0" rx="2" ry=".6" fill="#9be07a" opacity=".5" transform="rotate(-18)"/>` };
+ITEM.patate = { vb: [-6.5, -6.5, 13, 13], svg: () => `<ellipse cx="0" cy="0" rx="3.8" ry="3" fill="#b98a5a" stroke="#7a5532" stroke-width=".4"/><circle cx="-1.2" cy="-.6" r=".3" fill="#7a5532"/><circle cx="1.4" cy=".8" r=".3" fill="#7a5532"/>` };
+ITEM.pois = { vb: [-6.5, -6.5, 13, 13], svg: () => `<path d="M-5 3 Q0 -6 5 -3 Q1 3 -5 3z" fill="#7cc24a" stroke="#3f7a2a" stroke-width=".4"/>`,
+  panier: () => [[-2, 1], [2, 1], [0, -2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="#7cc24a" stroke="#3f7a2a" stroke-width=".3"/>`).join('') };
+const ITEM_PEINT = { radis: [7, 19], carotte: [14, 22.6], tomate: [4.6, 12.3], fraise: [4.6, 13], salade: [5, 14], courgette: [4.2, 8.5], patate: [3, 6], pois: [4.6, 10] };
+const IMG_OF = { pois: 'cosse' };   // nom de l'autocollant quand il diffère du légume
+for (const [v, [b, h]] of Object.entries(ITEM_PEINT)) { const vec = ITEM[v].svg; ITEM[v].svg = () => PEINT.at(IMG_OF[v] || v, 0, b, h) || vec(); }
+{ const vec = ITEM.pois.panier; ITEM.pois.panier = () => PEINT.at('pois', 0, 3.2, 6.4) || vec(); }
+/* ce qu'on voit d'une récolte dans le panier (les petits pois : les pois, sans la cosse) */
+const dansPanier = v => (ITEM[v].panier || ITEM[v].svg)();
+/* la cosse ouverte (une tape : les pois roulent dans le panier) */
+const COSSE_OUVERTE = () => PEINT.at('cosse-ouverte', 0, 4.6, 10.4) || ITEM.pois.panier();
+
+/* ---------- Imprévus et amis (14/12/2026) : repère du jardin, (0,0) = posé au sol (bas au centre) sauf mention ---------- */
+const SPRITE = (n, b, h, vb, vec) => ({ vb, svg: () => PEINT.at(n, 0, b, h) || vec() });
+const OISEAU = SPRITE('oiseau', .4, 9, [-6.5, -10, 13, 10.5], () => `<ellipse cx="0" cy="-4" rx="4.5" ry="3.4" fill="#9a6a40"/><circle cx="3.6" cy="-7" r="2.2" fill="#9a6a40"/><path d="M5.6 -7.2 l1.6 .6 l-1.6 .6z" fill="#e0a030"/><circle cx="4.2" cy="-7.4" r=".4" fill="#222"/>`);
+const OISEAU_VOL = SPRITE('oiseau-vol', 1, 11, [-6.5, -10, 13, 10.5], () => OISEAU.svg());
+const EPOUVANTAIL = SPRITE('epouvantail', .5, 17, [-7.5, -17.5, 15, 18], () => `<path d="M0 0 V-15 M-7 -10 H7" stroke="#8a6a4a" stroke-width="1"/><rect x="-3" y="-12" width="6" height="7" fill="#8aa0b8"/><circle cx="0" cy="-14" r="2.2" fill="#f2d38a"/><path d="M-3.6 -15.6 h7.2 l-1.6 -2 h-4z" fill="#e8c35a"/>`);
+const CHENILLE = SPRITE('chenille', .5, 5.4, [-6.5, -6, 13, 7], () => [-3, -1, 1, 3].map((x, i) => `<circle cx="${x}" cy="-1.6" r="${i === 3 ? 1.8 : 1.5}" fill="#8fd14f" stroke="#4f8a2a" stroke-width=".3"/>`).join(''));
+const CHOU = { vb: [-5, -6, 10, 6.5], svg: () => PEINT.ok['feuille-chou'] ? `<g transform="scale(1 .55)">${PEINT.at('feuille-chou', 0, .8, 8.6)}</g>` : `<ellipse cx="0" cy="-2" rx="5.5" ry="2.4" fill="#7cc95a"/>` };
+const ABEILLE = SPRITE('abeille', 3.6, 7.2, [-6.5, -6.5, 13, 13], () => `<ellipse cx="0" cy="0" rx="3.2" ry="2.4" fill="#ffd23f" stroke="#3a2a10" stroke-width=".4"/><path d="M-1 -2.3 v4.6 M1 -2.3 v4.6" stroke="#3a2a10" stroke-width=".7"/><ellipse cx="-1" cy="-3.2" rx="1.4" ry="1" fill="#e8f6ff" opacity=".8"/>`);
+const AMI = {
+  coccinelle: SPRITE('coccinelle', 2.6, 5.2, [-6.5, -6.5, 13, 13], () => `<circle cx="0" cy="0" r="2.4" fill="#e8382f"/><circle cx="0" cy="-2.2" r="1.1" fill="#222"/><circle cx="-1" cy=".4" r=".5" fill="#222"/><circle cx="1" cy=".6" r=".5" fill="#222"/>`),
+  papillon: SPRITE('papillon', 3, 6, [-6.5, -6.5, 13, 13], () => `<ellipse cx="-2.2" cy="-1" rx="2.2" ry="2.6" fill="#ffb36b"/><ellipse cx="2.2" cy="-1" rx="2.2" ry="2.6" fill="#ffb36b"/><rect x="-.3" y="-3" width=".6" height="5" fill="#6a4a2a"/>`),
+};
+/* le nuage de pluie (viewBox 0 0 100 60) et une goutte, un petit pois qui roule */
+const RAINCLOUD = () => PEINT.ok['nuage-pluie'] ? icon(PEINT.box('nuage-pluie', 0, 0, 100, 60), '0 0 100 60')
+  : icon(`<g fill="#6f8296"><circle cx="30" cy="34" r="18"/><circle cx="52" cy="24" r="22"/><circle cx="74" cy="34" r="17"/><rect x="14" y="34" width="74" height="18" rx="9"/></g>`, '0 0 100 60');
+const PEA = () => icon(`<circle cx="50" cy="50" r="40" fill="#7cc24a" stroke="#3f7a2a" stroke-width="6"/><circle cx="36" cy="36" r="10" fill="#fff" opacity=".4"/>`);
+/* la commande du hérisson (fil rouge) : un panier, puis les légumes à rapporter (pâles tant qu'ils manquent) */
+const COMMANDE_SVG = (vegs, fait) => icon(`${PEINT.box('panier', 0, 0, 28, 28) || `<path d="M3 12 h22 l-3 14 h-16z" fill="#d9a05b"/>`}`
+  + vegs.map((v, i) => `<g opacity="${fait.includes(v) ? 1 : .32}"><svg x="${32 + i * 27}" y="1" width="26" height="26" viewBox="0 0 100 100" overflow="visible">${VEG_ICON[v]()}</svg></g>`).join(''),
+  `0 0 ${32 + vegs.length * 27} 28`);
 { const vec = WEED.svg; WEED.svg = () => PEINT.at('herbe', 0, 5, 17) || vec(); }
 { const vec = SLUG.svg; SLUG.svg = () => PEINT.ok.limace ? `<g transform="scale(-1 1)">${PEINT.at('limace', 0, 1, 9.8)}</g>` : vec(); }   // peinte tournée à gauche : retournée
 const itemSVG = v => { const I = ITEM[v]; return `<svg viewBox="${I.vb.join(' ')}" overflow="visible">${I.svg()}</svg>`; };
 
 /* ---------------- Icônes des légumes (viewBox 0 0 100 100) ---------------- */
-const VEG_ICON_PEINT = v => PEINT.box(v, 10, 6, 80, 88);
+const VEG_ICON_PEINT = v => PEINT.box(v === 'pois' ? 'cosse' : v, 10, 6, 80, 88);
 const VEG_ICON = {
   radis:   () => `<g transform="translate(50 60) scale(5.2)">${ITEM.radis.svg()}</g>`,
   carotte: () => `<g transform="translate(50 40) scale(3.6) rotate(-20)">${ITEM.carotte.svg()}</g>`,
   tomate:  () => `<g transform="translate(50 54) scale(8)">${ITEM.tomate.svg()}</g>`,
   fraise:  () => `<g transform="translate(50 52) scale(7.6)">${ITEM.fraise.svg()}</g>`,
   salade:  () => `<g transform="translate(50 74) scale(6)">${LETTUCE(0, 0, 1.15)}</g>`,
+  courgette: () => `<g transform="translate(50 50) scale(7)">${ITEM.courgette.svg()}</g>`,
+  patate:  () => `<g transform="translate(50 50) scale(9)">${ITEM.patate.svg()}</g>`,
+  pois:    () => `<g transform="translate(50 50) scale(7)">${ITEM.pois.svg()}</g>`,
 };
 for (const v of Object.keys(VEG_ICON)) { const vec = VEG_ICON[v]; VEG_ICON[v] = () => VEG_ICON_PEINT(v) || vec(); }
 const icon = (inner, vb = '0 0 100 100') => `<svg viewBox="${vb}" overflow="visible">${inner}</svg>`;
@@ -356,7 +411,7 @@ const TOOL_PEINT = {
        <rect x="40" y="${88 - 51 * niveau}" width="40.5" height="${niveau > .02 ? 2 : 0}" fill="#bfe6ff" opacity=".8"/></g>`,
   // le panier : l'image, les récoltes dedans, puis l'avant de la corbeille redessiné par-dessus (elles sont dedans, pas devant)
   panier: (contenu = []) => PEINT.ok.panier && PEINT.box('panier', 2, 2, 96, 96)
-    + contenu.slice(-6).map((v, i) => `<g transform="translate(${28 + (i % 3) * 22} ${52 - Math.floor(i / 3) * 7}) scale(2.1)">${ITEM[v].svg()}</g>`).join('')
+    + contenu.slice(-6).map((v, i) => `<g transform="translate(${28 + (i % 3) * 22} ${52 - Math.floor(i / 3) * 7}) scale(2.1)">${dansPanier(v)}</g>`).join('')
     + `<defs><clipPath id="avant-panier"><path d="M0 49 Q50 66 100 49 V100 H0Z"/></clipPath></defs><g clip-path="url(#avant-panier)">${PEINT.box('panier', 2, 2, 96, 96)}</g>`,
 };
 const TOOL = {
@@ -383,7 +438,7 @@ const TOOL = {
     <path d="M48 50 v28" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".45"/>`),
   panier: (contenu = []) => icon(`
     <path d="M22 46 Q50 0 78 46" stroke="${C.bois}" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <g class="dedans">${contenu.slice(-6).map((v, i) => `<g transform="translate(${26 + (i % 3) * 24} ${38 - Math.floor(i / 3) * 10}) scale(2.1)">${ITEM[v].svg()}</g>`).join('')}</g>
+    <g class="dedans">${contenu.slice(-6).map((v, i) => `<g transform="translate(${26 + (i % 3) * 24} ${38 - Math.floor(i / 3) * 10}) scale(2.1)">${dansPanier(v)}</g>`).join('')}</g>
     <path d="M12 46 h76 l-8 42 h-60z" fill="#d9a05b" stroke="${C.bois2}" stroke-width="3" stroke-linejoin="round"/>
     ${[58, 70].map(y => `<path d="M${14 + (y - 46) * .19} ${y} h${72 - (y - 46) * .38}" stroke="${C.bois2}" stroke-width="2" opacity=".6"/>`).join('')}
     ${[30, 50, 70].map(x => `<path d="M${x} 48 v38" stroke="${C.bois2}" stroke-width="2" opacity=".5"/>`).join('')}`),
@@ -408,8 +463,19 @@ const HAND = () => icon(`
     fill="#ffe0c2" stroke="#c98c5a" stroke-width="3" stroke-linejoin="round"/>`);
 
 /* ---------------- La bulle du hérisson : le légume, puis ce qu'il faut faire ---------------- */
+/* n pastilles du légume en bas de la bulle (fait : combien sont pleines) */
+const COMPTE = (v, n, fait) => { const w = 25, x0 = 50 - n * w / 2;
+  return Array.from({ length: n }, (_, i) => `<g opacity="${i < fait ? 1 : .4}"><circle cx="${x0 + i * w + w / 2}" cy="94" r="12" fill="#fff" stroke="#e6d7c3" stroke-width="1.5"/>`
+    + `<svg x="${x0 + i * w + 2}" y="${83}" width="21" height="21" viewBox="0 0 100 100" overflow="visible">${VEG_ICON[v]()}</svg></g>`).join(''); };
 const STEP_ICON = {
-  legume:   v => VEG_ICON[v](),
+  // le légume ; s'il y a plusieurs plants, autant de petits légumes en dessous (comptage visuel, 14/12/2026)
+  legume:   (v, g) => (g && g.pos && g.pos.length > 1 ? `<g transform="translate(14 -4) scale(.72)">${VEG_ICON[v]()}</g>${COMPTE(v, g.pos.length, g.pos.length)}` : VEG_ICON[v]()),
+  choix:    v => TOOL.sachet(v).replace(/<\/?svg[^>]*>/g, ''),
+  oiseau:   () => `<g transform="translate(30 92) scale(4.6)">${OISEAU.svg()}</g><g transform="translate(76 96) scale(4.2)">${EPOUVANTAIL.svg()}</g>`,
+  averse:   () => `<g transform="translate(0 4)">${RAINCLOUD().replace(/<\/?svg[^>]*>/g, '')}</g>` + [22, 42, 62, 80].map((x, i) => `<path d="M${x} ${70 + (i % 2) * 8} l-3 10" stroke="#4aa6e0" stroke-width="5" stroke-linecap="round"/>`).join(''),
+  chenille: () => `<g transform="translate(28 54) scale(5)">${CHENILLE.svg()}</g><g transform="translate(70 96) scale(4.4)">${CHOU.svg()}</g><path d="M40 70 Q54 62 60 78" stroke="#e05a4f" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+  abeille:  () => `<g transform="translate(30 36) scale(4.4)">${ABEILLE.svg()}</g>${PEINT.box('courgette-fleur', 50, 40, 46, 56) || fleur(72, 70, '#ffc23a', '#f28a16', 14)}`,
+  fouille:  v => `<g transform="translate(-2 -4) scale(.7)">${TOOL.pelle().replace(/<\/?svg[^>]*>/g, '')}</g><g transform="translate(70 76) scale(4.2)">${ITEM[v].svg()}</g>`,
   creuse:   () => `<g transform="translate(5 0) scale(.9)">${TOOL.pelle().replace(/<\/?svg[^>]*>/g, '')}</g>`,
   seme:     v => TOOL.sachet(v).replace(/<\/?svg[^>]*>/g, ''),
   rebouche: () => `<path d="M10 84 Q50 50 90 84z" fill="${C.meuble}"/><g transform="translate(26 10) scale(.5)">${HAND().replace(/<\/?svg[^>]*>/g, '')}</g>
@@ -421,7 +487,9 @@ const STEP_ICON = {
                    ${[[30, 26, 5], [74, 18, 4], [80, 32, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#dff3ff" stroke="#5ab8f0" stroke-width="1.6"/>`).join('')}`,
   soleil:   () => `<circle cx="50" cy="50" r="26" fill="#ffd84a"/>${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4;
                      return `<line x1="${50 + Math.cos(a) * 32}" y1="${50 + Math.sin(a) * 32}" x2="${50 + Math.cos(a) * 44}" y2="${50 + Math.sin(a) * 44}" stroke="#ffc93c" stroke-width="7" stroke-linecap="round"/>`; }).join('')}`,
-  recolte:  () => TOOL.panier().replace(/<\/?svg[^>]*>/g, ''),
+  // le panier ; plusieurs récoltes : une pastille par récolte, pâle tant qu'elle n'est pas dans le panier
+  recolte:  (v, g) => (g && g.pos && g.pos.length > 1 ? `<g transform="translate(14 -4) scale(.72)">${TOOL.panier(g.panier).replace(/<\/?svg[^>]*>/g, '')}</g>${COMPTE(v, g.pos.length, g.panier.length)}`
+    : TOOL.panier().replace(/<\/?svg[^>]*>/g, '')),
   // arracher les mauvaises herbes : un pissenlit et une flèche vers le haut
   desherbe: () => `<g transform="translate(50 70) scale(5)">${WEED.svg()}</g><path d="M82 70 V22 M72 32 L82 20 L92 32" stroke="#e05a4f" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
   // la limace emportée loin : la limace et une flèche vers la gauche
