@@ -9,6 +9,7 @@ const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const centerOf = node => { const r = node.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 const VM = () => Math.min(innerWidth, innerHeight) / 100;
 const vm = n => n * VM();
@@ -22,7 +23,9 @@ const fx = $('#fx'), itemsEl = $('#items'), scene = $('#scene');
 const Scope = {
   ctx: gsap.context(() => {}),
   reset() { this.ctx.revert(); this.ctx = gsap.context(() => {}); fx.replaceChildren(); },
-  run(fn) { let r; this.ctx.add(() => { r = fn(); }); return r; },
+  // une fonction renvoyée = nettoyage au changement de manche (gsap.context l'appelle au revert). Avant le 14/12/2026 elle
+  // n'était pas transmise : récoltes cachées, herbes, limace… restaient dans #items d'une partie à l'autre.
+  run(fn) { let r; this.ctx.add(() => { r = fn(); return typeof r === 'function' ? r : undefined; }); return r; },
   bind(fn) {
     const c = this.ctx, scope = this;
     return function (...a) { if (c !== scope.ctx) return; let r; c.add(() => { r = fn.apply(this, a); }); return r; };
