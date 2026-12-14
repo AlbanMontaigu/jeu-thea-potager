@@ -1,6 +1,6 @@
 /* Mode hors ligne : garde tous les fichiers du jeu en cache.
    VERSION suit le numéro de build : écrite par jeux-thea/tools/build.py, jamais à la main. */
-const VERSION = 'potager-20261214-0806-830e2d';
+const VERSION = 'potager-20261214-0852-e4cf8e';
 const FILES = [
   './', './index.html', './style.css', './content.js', './peint.js', './art.js', './gestes.js', './game.js', './thea-kit.js',
   './vendor/gsap.min.js', './vendor/Draggable.min.js', './vendor/MotionPathPlugin.min.js', './vendor/howler.core.min.js', './vendor/confetti.browser.js',
