@@ -108,15 +108,13 @@ function SCENE() {
     <g id="bulle-in" transform="translate(${SPOTS.bulle.x + SPOTS.bulle.w / 2 - 8} ${SPOTS.bulle.y + SPOTS.bulle.h / 2 - 8}) scale(.16)"></g>
   </g>
   <g id="tonneau"><g id="tonneau-corps">
-    <ellipse cx="${T.x + T.w / 2}" cy="${SOL + .4}" rx="${T.w / 2 + 2}" ry="1.4" fill="#000" opacity=".18"/>
-    <rect x="${T.x}" y="${T.y}" width="${T.w}" height="${T.h}" rx="3" fill="url(#g-tonneau)"/>
-    ${[T.x + 5, T.x + 10, T.x + 15].map(x => `<line x1="${x}" y1="${T.y + 1}" x2="${x}" y2="${SOL - 1}" stroke="#4a2c16" stroke-width=".45"/>`).join('')}
-    <rect x="${T.x - .6}" y="${T.y + 4}" width="${T.w + 1.2}" height="2" rx="1" fill="${C.metal}"/>
-    <rect x="${T.x - .6}" y="${SOL - 7}" width="${T.w + 1.2}" height="2" rx="1" fill="${C.metal}"/>
-    <rect x="${T.x - .6}" y="${T.y + 4}" width="${T.w + 1.2}" height=".6" rx=".3" fill="#cfd5db"/>
-    <ellipse cx="${T.x + T.w / 2}" cy="${T.y + .5}" rx="${T.w / 2}" ry="2" fill="#5e3a1f"/>
-    <ellipse cx="${T.x + T.w / 2}" cy="${T.y + .9}" rx="${T.w / 2 - 1.4}" ry="1.3" fill="url(#g-eau)"/>
-    <circle cx="${T.x + 13}" cy="${SOL - 14}" r="2.2" fill="#3a9be0" opacity=".9"/><circle cx="${T.x + 12.4}" cy="${SOL - 14.6}" r=".6" fill="#fff"/>
+    <ellipse cx="${T.x + T.w / 2}" cy="${SOL + .4}" rx="${T.w / 2 - .5}" ry="1.4" fill="#000" opacity=".18"/>
+    <rect x="${T.x}" y="${T.y + 2}" width="${T.w}" height="${T.h - 2}" rx="4" fill="url(#g-tonneau)"/>
+    ${[.2, .4, .6, .8].map(k => `<line x1="${T.x + T.w * k}" y1="${T.bord + 1}" x2="${T.x + T.w * k}" y2="${SOL - 1}" stroke="#4a2c16" stroke-width=".45"/>`).join('')}
+    <rect x="${T.x - .6}" y="${T.bord + .8}" width="${T.w + 1.2}" height="1.8" rx=".9" fill="${C.metal}"/>
+    <rect x="${T.x - .6}" y="${SOL - 4}" width="${T.w + 1.2}" height="1.8" rx=".9" fill="${C.metal}"/>
+    <ellipse cx="${T.x + T.w / 2}" cy="${(T.y + T.bord) / 2 + .6}" rx="${T.w / 2}" ry="${(T.bord - T.y) / 2 + .4}" fill="#5e3a1f"/>
+    <ellipse cx="${T.x + T.w / 2}" cy="${(T.eau + T.bord) / 2}" rx="${T.w / 2 - 2.2}" ry="${(T.bord - T.eau) / 2}" fill="url(#g-eau)"/>
   </g></g>
   <rect id="parcelle-hit" x="${P.x - 2}" y="${SOL - 14}" width="${P.w + 4}" height="30" fill="transparent"/>`;
 }
@@ -133,7 +131,7 @@ function HEAP_SVG(h) {
   return PEINT.at('tas', T.x + T.w / 2, SOL + .6, 6.2 * (.35 + .65 * h)) || `<path id="tas-path" d="${HEAP(h)}" fill="${C.meuble}"/>`;
 }
 /* le tonneau peint, ouvert, plein d'eau de pluie : on y plonge l'arrosoir */
-const TONNEAU_PEINT = () => PEINT.at('tonneau', SPOTS.tonneau.x + SPOTS.tonneau.w / 2, SOL + .5, 23.5);
+const TONNEAU_PEINT = () => PEINT.at('tonneau', SPOTS.tonneau.x + SPOTS.tonneau.w / 2, SOL + .5, SPOTS.tonneau.h + .5);
 function HEAP(h) {
   const T = SPOTS.tas; if (h <= 0.01) return '';
   const y = SOL - 8 * h * 2;

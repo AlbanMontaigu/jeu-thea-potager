@@ -11,7 +11,8 @@ const SPOTS = {
   tas:      { x: 34, w: 11 },                        // tas de terre (à gauche de la parcelle)
   parcelle: { x: 42, w: 40, cx: 62 },                // la planche du potager
   trou:     { x: 50, w: 24, prof: 12 },              // le trou creusé à la pelle
-  tonneau:  { x: 98, y: 28, w: 18, h: 22, bord: 30.2 }, // récupérateur d'eau ouvert (bord : avant du bord, l'arrosoir y plonge)
+  // cuve trapue (Alban, 14/12/2026 : « plus large et plus bas », avant 18 × 22) : eau de y = 36 (fond) à bord (avant), l'arrosoir y plonge
+  tonneau:  { x: 97.3, y: 34, w: 21.8, h: 16, bord: 39, eau: 36 },
   soleil:   { x: 106, y: 12, r: 7, rayons: 11, haut: .2 }, // placé par placeSun : centré, à 20 % du haut visible (rayons : rayon des rayons + marge)
   terre:    22,                                      // terre visible sous le sol (trou, racines, marge) : cadre()
   herbes:   [43, 57, 80],                            // mauvaises herbes (x au pied), espacées d'au moins 13 unités

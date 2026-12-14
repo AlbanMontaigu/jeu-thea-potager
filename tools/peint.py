@@ -16,16 +16,18 @@ os.makedirs(ART, exist_ok=True)
 PLANCHES = {
     'planche-a': (['radis', 'carotte', 'tomate', 'fraise', 'salade', 'pelle', 'sachet', 'arrosoir', 'panier', 'nuage', 'limace', 'herbe'],
                   '420', 'radis,carotte,arrosoir,panier,herbe,salade'),
-    'planche-b': (['germe', 'fanes-radis', 'fanes-carotte', 'salade-jeune', 'tomate-jeune', 'tomate-fleurs', 'tomate-pied', 'fraise-pied', 'fraise-fleurs', 'tas', 'motte', 'tonneau'],
+    'planche-b': (['germe', 'fanes-radis', 'fanes-carotte', 'salade-jeune', 'tomate-jeune', 'tomate-fleurs', 'tomate-pied', 'fraise-pied', 'fraise-fleurs', 'tas', 'motte', '_tonneau-haut'],
                   '520', 'fanes-radis,fanes-carotte,tomate-jeune,tomate-fleurs,tomate-pied,fraise-pied,salade-jeune'),
     # le hérisson en morceaux (13/12/2026) : corps sans tête, tête (yeux ouverts / fermés / bouche ouverte), même échelle
     'planche-c': (['herisson-corps', 'herisson-tete', 'herisson-dort', 'herisson-croque'], '480', ''),
     # plus de jeu (14/12/2026) : nouveaux légumes, imprévus, amis ; « _ » = gardé dans art-src/cut, pas publié (potiron : prévu)
     'planche-d': (['courgette', 'courgette-pied', 'courgette-fleur', 'patate', 'patate-fanes', 'cosse', 'cosse-ouverte', 'pois-plante',
                    'abeille', 'oiseau', 'epouvantail', 'chenille'], '420', 'courgette-pied,patate-fanes,pois-plante,epouvantail,cosse-ouverte'),
+    # tonneau trapu (14/12/2026, Alban : « plus large et plus bas », l'arrosoir y plonge de façon crédible)
+    'planche-f': (['tonneau'], '520', ''),
     'planche-e': (['coccinelle', 'papillon', 'nuage-pluie', '_potiron', '_potiron-pied', 'feuille-chou', 'oiseau-vol', 'pois'], '360', 'papillon,oiseau-vol'),
 }
-GRILLE = {'planche-c': ('2', '2'), 'planche-e': ('4', '2')}
+GRILLE = {'planche-c': ('2', '2'), 'planche-e': ('4', '2'), 'planche-f': ('1', '1')}
 for p, (names, mx, holes) in PLANCHES.items():
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools/cutout.py'), os.path.join(SRC, p + '.png'), *GRILLE.get(p, ('4', '3')), CUT, *names, '--max', mx, '--holes', holes], check=True, stdout=subprocess.DEVNULL)
 

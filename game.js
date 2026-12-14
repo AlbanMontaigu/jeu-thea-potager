@@ -375,11 +375,11 @@ function clipCan() {
 function bulles(n = 2) {
   const T = SPOTS.tonneau, cx = T.x + T.w / 2;
   for (let k = 0; k < n; k++) {
-    const p = svgPt(cx + rand(-4, 4), T.bord - .6), u = U(), b = el('div', 'flyer', BUBBLE()); fx.appendChild(b);
+    const p = svgPt(cx + rand(-6, 6), rand(T.eau + .4, T.bord - .4)), u = U(), b = el('div', 'flyer', BUBBLE()); fx.appendChild(b);
     b.style.width = b.style.height = (rand(1.2, 2.2) * u) + 'px';
     Scope.run(() => gsap.timeline({ onComplete: () => b.remove() })
       .set(b, { x: p.x, y: p.y, xPercent: -50, yPercent: -50, scale: .4, opacity: .95 })
-      .to(b, { y: p.y - rand(3, 6) * u, x: p.x + rand(-1, 1) * u, scale: 1.1, duration: rand(.4, .6), ease: 'power1.out' })
+      .to(b, { y: p.y - rand(.6, 1.6) * u, x: p.x + rand(-1, 1) * u, scale: 1.1, duration: rand(.35, .5), ease: 'power1.out' })   // à la surface : l'eau ne dépasse jamais du bord
       .to(b, { scale: 1.5, opacity: 0, duration: .12 }));
   }
 }
@@ -388,7 +388,7 @@ function dunk() {
   if (game.water >= SETTINGS.capacite - .01) return bump(arrosoirEl);
   const T = SPOTS.tonneau, cx = T.x + T.w / 2;
   game.filling = true; stopHop(arrosoirEl); canDrag.disable(); updateTarget();
-  const haut = canPose(cx, T.bord - 2.5, 13), bas = canPose(cx, T.bord + 4, 13);
+  const haut = canPose(cx, T.y - 1, 13), bas = canPose(cx, T.bord + 4, 13);   // il entre par la grande ouverture, en partie sous le bord avant
   Scope.run(() => {
     const tl = gsap.timeline({ onComplete: Scope.bind(() => {
       arrosoirEl.style.clipPath = '';
@@ -432,7 +432,7 @@ const canHome = () => { gsap.to(arrosoirEl, { x: 0, y: 0, scale: 1, rotation: 0,
 // aimant du tonneau (tolérant) : tout le coin à droite de la parcelle, de bien au-dessus du tonneau jusque dans la terre
 // (l'arrosoir arrive de l'étagère du bas)
 const overBarrel = d => { const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle, T = SPOTS.tonneau;
-  return hitTest(d.pointerX, d.pointerY, tonneau, vm(8)) || u.x > P.x + P.w + 1 && u.x < T.x + T.w + 8 && u.y > T.y - 14 && u.y < SOL + 24; };
+  return hitTest(d.pointerX, d.pointerY, tonneau, vm(8)) || u.x > P.x + P.w + 1 && u.x < T.x + T.w + 8 && u.y > T.y - 18 && u.y < SOL + 24; };
 // au-dessus de la parcelle pour arroser (tolérant)
 const overWater = d => { const u = toUnits(d.pointerX, d.pointerY), P = SPOTS.parcelle; return u.x > P.x - 10 && u.x < P.x + P.w + 12 && u.y < SOL + 2 && u.y > SOL - 55; };
 let refusedThisDrag = false;
@@ -1137,7 +1137,7 @@ function peindreScene() {
   im.decode().then(() => { jardinEl.classList.add('peint'); fitFond(); }, () => {});
   new Image().src = `art/fond-${k === 'l' ? 'p' : 'l'}.webp`;   // l'autre orientation, prête pour la rotation
   if (herissonPeint()) herisson.innerHTML = HERISSON_PEINT();
-  if (PEINT.ok.tonneau) $('#tonneau-corps', scene).innerHTML = `<ellipse cx="${SPOTS.tonneau.x + SPOTS.tonneau.w / 2}" cy="${SOL + .4}" rx="${SPOTS.tonneau.w / 2 + 1}" ry="1.2" fill="#3b2414" opacity=".22"/>` + TONNEAU_PEINT();
+  if (PEINT.ok.tonneau) $('#tonneau-corps', scene).innerHTML = `<ellipse cx="${SPOTS.tonneau.x + SPOTS.tonneau.w / 2}" cy="${SOL + .4}" rx="${SPOTS.tonneau.w / 2 - .5}" ry="1.2" fill="#3b2414" opacity=".22"/>` + TONNEAU_PEINT();
 }
 
 /* ====== Démarrage ====== */

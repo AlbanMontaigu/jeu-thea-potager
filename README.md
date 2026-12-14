@@ -36,7 +36,7 @@ Décor (29/11 au soir) : ciel en dégradé, collines et arbres au loin avec une 
 
 **Décor peint** (13/12/2026) : fond peint au pinceau (Gemini, même style que le cherche-et-trouve), un pour le paysage et un pour la tablette en hauteur, calé sur la ligne de sol ; récoltes, outils, nuage, limace, pissenlit, plantes à chaque stade (pousse, fanes, jeune plant, pied de tomate tuteuré, fraisier en fleurs), tas de terre et tonneau en autocollants peints. Sous la terre, le légume qui grossit est l'autocollant coupé au niveau du sol. Le dessin SVG d'avant reste le repli si une image manque.
 
-**Remplir l'arrosoir sans robinet** (13/12/2026, demande d'Alban : « le robinet est très moche », poser dessous puis taper était trop compliqué) : un seul geste, glisser l'arrosoir dans le tonneau ; lâché près du tonneau, il y va tout seul. Le bord du tonneau cache la partie sous l'eau, des bulles remontent, bruitage glouglou.
+**Remplir l'arrosoir sans robinet** (13/12/2026, demande d'Alban : « le robinet est très moche », poser dessous puis taper était trop compliqué) : un seul geste, glisser l'arrosoir dans le tonneau ; lâché près du tonneau, il y va tout seul. Le bord du tonneau cache la partie sous l'eau, des bulles remontent, bruitage glouglou. **Tonneau trapu** (Alban, 14/12/2026 : « plus large et plus bas ») : cuve peinte de 21,8 × 16,5 unités (avant 17,4 × 23,5, planche-f), l'arrosoir entre par la grande ouverture, à moitié sous le bord avant, les bulles restent à la surface de l'eau.
 
 **Hérisson peint** (13/12/2026) : même style que le décor (Gemini, planche-c), en morceaux pour garder ses expressions : corps, et tête qui tourne pour dire non, yeux fermés pour cligner, bouche ouverte pour croquer à la fête. Le dessin SVG reste le repli.
 
