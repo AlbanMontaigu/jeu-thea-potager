@@ -4,7 +4,7 @@
 Usage : python3 tools/peint.py      (depuis le dépôt ; lit art-src/, gitignoré)
   art-src/bg-l.png, bg-p.png        → art/fond-l.webp (2560 px), art/fond-p.webp (1600 px), q80
   art-src/planche-a.png, planche-b.png → détourées par tools/cutout.py dans art-src/cut/, puis art/<nom>.webp
-Recette et consignes : art-src/*.txt ; génération : python3 tools/gemini-img.py (voir CLAUDE.md).
+Recette et consignes : art-src/*.txt ; génération : python3 tools/gpt-img.py (voir CLAUDE.md).
 """
 import os, re, subprocess, sys, json
 import numpy as np
